@@ -1,0 +1,16 @@
+# Secrets et données clients : ne jamais publier
+.env
+.env.*
+!.env.example
+data/
+demo-data/
+*.bak
+*.tmp
+
+# Dépendances et sorties
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

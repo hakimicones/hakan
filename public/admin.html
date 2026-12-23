@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>الإدارة — Hakan Travel</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+<style>
+    #printArea { display: none; }
+    @media print {
+      body > *:not(#printArea) { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      #printArea { display: block; font-size: 13px; }
+      #printArea table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+      #printArea th, #printArea td { border: 1px solid #000; padding: 5px; text-align: start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>لوحة الإدارة</h1>
+      <div class="tabs">
+        <button type="button" class="small" data-tab="orders" aria-pressed="true">الطلبات</button>
+        <button type="button" class="small" data-tab="calendar" aria-pressed="false">تقويم الأسعار (تكلفة Volz)</button>
+        <button type="button" class="small" data-tab="stats" aria-pressed="false">الإحصائيات</button>
+      </div>
+    </div>
+
+    <p class="err" id="errBox" role="alert"></p>
+
+    <section id="ordersPanel">
+      <div id="unpaidBanner" class="warn-box" role="alert" hidden></div>
+      <details class="card" id="mk" style="margin-bottom:14px"><summary><b>هامش الربح</b></summary><div id="mkb" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div></details>
+      <details class="card" id="promoBox" style="margin-bottom:14px"><summary><b>أكواد البروموسيون</b></summary>
+        <p class="note">التخفيض على الطلب كله، ويُخصم من هامشك ولا يتجاوزه.</p>
+        <form id="promoForm" style="display:flex;flex-direction:column;gap:8px">
+          <label>الكود<input type="text" id="prCode" required minlength="3" maxlength="20" dir="ltr"></label>
+          <label>النوع<select id="prType"><option value="fixed">مبلغ (دج)</option><option value="percent">نسبة %</option></select></label>
+          <label>القيمة<input type="number" id="prValue" required min="1"></label>
+          <label>عدد الاستعمالات<input type="number" id="prMax" required min="1" value="50"></label>
+          <label>صالح إلى غاية (اختياري)<input type="date" id="prExp"></label>
+          <button type="submit">حفظ الكود</button>
+        </form>
+        <div id="prList"></div>
+      </details>
+      <form class="card" id="filterForm" style="margin-bottom:14px">
+        <div class="grid">
+          <label>بحث (رقم الطلب، PNR، الاسم، الهاتف، الجواز)
+            <input type="text" id="filterQ" placeholder="R1A2... أو 0550...">
+          </label>
+          <label>الحالة
+            <select id="filterStatus">
+              <option value="">الكل</option>
+              <option value="new">بانتظار استلام المبلغ</option>
+              <option value="option">option: بانتظار المبلغ</option>
+              <option value="paid">المبلغ مستلم</option>
+              <option value="option_paid">option: المبلغ مستلم</option>
+              <option value="booked">تم الحجز</option>
+              <option value="check">تحقق من لوحة Volz</option>
+              <option value="cancelled">ملغى</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <div class="row" style="flex-wrap:wrap;gap:6px">
+          <button type="button" class="small" data-days="0">اليوم</button>
+          <button type="button" class="small" data-days="1">أمس</button>
+          <button type="button" class="small" data-days="">كل الأيام</button>
+        </div>
+        <label>من تاريخ<input type="date" id="filterFrom"></label>
+        <label>إلى تاريخ<input type="date" id="filterTo"></label>
+        <label style="flex-direction:row;align-items:center;gap:6px;width:auto">
+            <input type="checkbox" id="filterOpenReq" style="width:auto">
+            <span>الطلبات التي فيها مراسلات مفتوحة فقط</span>
+          </label>
+          <label style="flex-direction:row;align-items:center;gap:4px;width:auto"><input type="checkbox" id="filterUnpaid" style="width:auto"> <span>مصدرة وغير مدفوعة</span></label>
+          <div class="row row-start">
+            <button type="submit" class="main small">تطبيق</button>
+            <button type="button" class="small" id="refreshBtn">تحديث</button>
+          </div>
+        </div>
+      </form>
+
+      <main id="ordersView"></main>
+      <div class="row" id="pager" style="margin-top:12px"></div>
+    </section>
+
+    <section id="statsPanel" hidden>
+      <div class="card" style="margin-bottom:14px">
+        <h2>إحصائيات المبيعات</h2>
+        <div class="row row-start">
+          <button type="button" class="small" data-by="month" aria-pressed="true">حسب الأشهر</button>
+          <button type="button" class="small" data-by="day" aria-pressed="false">حسب الأيام</button>
+        </div>
+        <p class="note">تُحسب التذاكر المصدرة فقط (بتاريخ الإصدار، توقيت الجزائر). الملغاة لا تُحسب. الربح = سعر البيع ناقص تكلفة Volz، دون مصاريف التوصيل.</p>
+      </div>
+      <div id="statsView"></div>
+    </section>
+
+    <section id="calendarPanel" hidden>
+      <form class="card" id="calForm" style="margin-bottom:14px">
+        <h2>تقويم الأسعار (تكلفة صافية بدون هامش ربح)</h2>
+        <p class="warn-box">الأسعار المعروضة هنا هي تكلفة Volz الصافية للإدارة فقط وليست سعر البيع للزبون.</p>
+        <div class="grid">
+          <label>نوع الرحلة
+            <select id="calType">
+              <option value="OW">ذهاب فقط</option>
+              <option value="RT">ذهاب وعودة</option>
+            </select>
+          </label>
+          <label>من
+            <input type="text" id="calFrom" class="ap" value="الجزائر (ALG)" autocomplete="off" required>
+          </label>
+          <label>إلى
+            <input type="text" id="calTo" class="ap" value="إسطنبول (IST)" autocomplete="off" required>
+          </label>
+          <label>تاريخ الذهاب
+            <input type="date" id="calDep" required>
+          </label>
+          <label id="calRetWrap" hidden>تاريخ العودة
+            <input type="date" id="calRet">
+          </label>
+        </div>
+        <button type="submit" class="main" id="calBtn">جلب الأسعار</button>
+      </form>
+      <div id="calResults"></div>
+    </section>
+  </div>
+
+  <div id="printArea"></div>
+  <script src="/airports.js"></script>
+  <script>
+    'use strict';
+
+    const $ = (sel) => document.querySelector(sel);
+    const ordersView = $('#ordersView');
+    const errBox = $('#errBox');
+    const pager = $('#pager');
+
+    // Date lisible dans le fuseau local de l'administrateur (évite l'ISO brut illisible en RTL)
+    const fmtDate = (v) => {
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return String(v || '');
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+
+    const esc = (val) =>
+      String(val ?? '').replace(/[&<>"']/g, (ch) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])
+      );
+
+    const dz = (num) => `${Number(num).toLocaleString('fr-DZ')} دج`;
+
+    const STATUS_LABELS = {
+      new: ['بانتظار استلام المبلغ', ''],
+      paid: ['المبلغ مستلم', ''],
+      booking: ['جارٍ الحجز', ''],
+      booked: ['تم الحجز', 'good'],
+      check: ['تحقق من لوحة Volz', 'bad'],
+      cancelled: ['ملغى', 'bad'],
+      option: ['option: بانتظار المبلغ', ''],
+      option_paid: ['option: المبلغ مستلم', ''],
+    };
+
+    const REQ_LABELS = {
+      change: 'تغيير تاريخ',
+      cancel: 'إلغاء',
+      refund: 'استرجاع',
+      other: 'آخر',
+    };
+
+    const TYPE_LABELS = { ADULT: 'بالغ', CHILD: 'طفل', INFANT: 'رضيع' };
+
+    const PAGE_SIZE = 50;
+    let offset = 0;
+    let totalCount = 0;
+
+    function showError(msg) {
+      errBox.textContent = msg || '';
+      if (msg) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function fileLink(filename, label) {
+      if (!filename) return '';
+      return `<a href="/api/admin/file/${esc(filename)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return reject(new Error('اختر ملفاً'));
+        if (file.size > 4_000_000) return reject(new Error('الملف أكبر من 4 ميغا'));
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('تعذر قراءة الملف'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function doAction(body, btn) {
+      showError('');
+      try {
+        const res = await fetch('/api/admin/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin': '1' },
+          body: JSON.stringify(body),
+        });
+
+        let data = {};
+        try {
+          data = await res.json();
+        } catch {
+          data = { error: `استجابة غير صالحة (${res.status})` };
+        }
+
+        if (!res.ok) {
+          if (data.newCost !== undefined && confirm(`${data.error}. هل توافق على الحجز وتحديث سعر الطلب؟`)) {
+            return doAction({ ...body, accept: data.newCost }, btn);
+          }
+          const detail = data.detail ? ` — ${data.detail}` : '';
+          showError((data.error || 'تعذر تنفيذ الإجراء') + detail);
+        }
+      } catch (err) {
+        showError('تعذر الاتصال. تحقق من حالة الطلب قبل إعادة المحاولة.');
+        console.error(err);
+      }
+      const reloaded = await loadOrders();
+      if (!reloaded && btn) btn.disabled = false;
+    }
+
+    async function loadOrders() {
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String(offset),
+      });
+      const q = $('#filterQ').value.trim();
+      const status = $('#filterStatus').value;
+      if (q) params.set('q', q);
+      if (status) params.set('status', status);
+      if ($('#filterFrom').value) params.set('from', $('#filterFrom').value);
+      if ($('#filterTo').value) params.set('to', $('#filterTo').value);
+      if ($('#filterOpenReq').checked) params.set('open_requests', '1');
+      if ($('#filterUnpaid').checked) params.set('unpaid', '1');
+
+      try {
+        const res = await fetch('/api/admin/orders?' + params.toString());
+        if (!res.ok) {
+          showError('تعذر تحميل الطلبات');
+          return false;
+        }
+        totalCount = Number(res.headers.get('X-Total-Count') || 0);
+        const list = await res.json();
+        if (!list.length && totalCount > 0 && offset > 0) {
+          offset = Math.max(0, Math.floor((totalCount - 1) / PAGE_SIZE) * PAGE_SIZE);
+          return loadOrders();
+        }
+        const due = Number(res.headers.get('X-Unpaid-Today') || 0);
+        $('#unpaidBanner').hidden = !due;
+        const hour = Number(res.headers.get('X-Void-Hour') || 20);
+        const late = new Date(Date.now() + 3_600_000).getUTCHours() >= hour;
+        $('#unpaidBanner').textContent = late
+          ? `⚠ حان وقت المراجعة: ${due} تذكرة غير مدفوعة. راجع Yalidine واعمل Void لمن لم يدفع قبل منتصف الليل`
+          : `${due} تذكرة صدرت اليوم ولم تُدفع. راجع Yalidine على الساعة ${hour}:00`;
+        renderOrders(list);
+        return true;
+      } catch (err) {
+        showError('تعذر الاتصال بالخادم');
+        console.error(err);
+        return false;
+      }
+    }
+
+    function printOrder(o) {
+      const cell = (v) => `<td dir="auto">${esc(v)}</td>`;
+      const table = (head, rows) =>
+        `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows
+          .map((r) => `<tr>${r.map(cell).join('')}</tr>`)
+          .join('')}</tbody></table>`;
+      const when = (v) => String(v || '').slice(0, 16).replace('T', ' ');
+
+      $('#printArea').innerHTML = `
+        <h2>Hakan Travel — ورقة الطلب ${esc(o.id)}</h2>
+        <p>الحالة: ${esc((STATUS_LABELS[o.status] || [o.status])[0])}${o.pnr ? ` — PNR: <span dir="ltr">${esc(o.pnr)}</span>` : ''}<br>
+        تاريخ الطلب: <span dir="ltr">${esc(fmtDate(o.created))}</span></p>
+        ${table(['من', 'إلى', 'الإقلاع', 'الوصول', 'الرحلة'], o.flight.itineraries.flat().map((s) => [s.from, s.to, when(s.dep), when(s.arr), s.flight]))}
+        ${table(['المسافر', 'الفئة', 'تاريخ الميلاد', 'رقم الجواز', 'انتهاء الجواز'], o.travelers.map((t) => [`${t.first_name} ${t.last_name}`, TYPE_LABELS[t.type] || t.type, t.date_of_birth, t.number, t.expiry_date]))}
+        <p>الهاتف: <span dir="ltr">${esc(o.contact.phone_number)}</span><br>
+        العنوان: ${esc(o.contact.municipality)} — ${esc(o.address)}<br>
+        <b>سعر الطلب: ${esc(dz(o.price))}</b></p>
+        <p>الدفع: ${o.unpaid ? 'لم يُدفع بعد' : o.paidAt || o.status === 'booked' ? 'مدفوع' : 'عند الاستلام'}</p>
+        <p>هذه الورقة وثيقة داخلية للوكالة وليست تذكرة سفر.</p>`;
+      window.print();
+    }
+
+    // Ouvre la conversation du client avec un résumé prêt à relire avant envoi.
+    function whatsappLink(o) {
+      const lines = [
+        `السلام عليكم، وكالة Hakan Travel بخصوص طلبكم ${o.id}`,
+        ...o.flight.itineraries.flat().map((s) => `${s.from} → ${s.to} | ${String(s.dep).slice(0, 16).replace('T', ' ')} | ${s.flight}`),
+        `المسافرون: ${o.travelers.map((t) => `${t.first_name} ${t.last_name}`).join('، ')}`,
+        `المبلغ: ${dz(o.price)}`,
+      ];
+      if (o.status === 'booked') {
+        lines.push(o.unpaid ? 'صدرت التذكرة، يرجى الدفع اليوم وإلا ستُلغى.' : 'تم تأكيد تذكرتكم.');
+      } else {
+        if (o.deadline && o.status === 'option') lines.push(`آخر أجل للدفع: ${fmtDate(o.deadline)}`);
+        lines.push('يرجى مراجعة الأسماء والمواعيد وتأكيد موافقتكم. هذه الرسالة ليست تذكرة سفر.');
+      }
+      const phone = String(o.contact.phone_number).replace(/\D/g, '');
+      return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+    }
+
+    function renderOrders(list) {
+      if (!list.length) {
+        ordersView.innerHTML = '<section class="card">لا توجد طلبات مطابقة.</section>';
+        pager.innerHTML = '';
+        return;
+      }
+
+      ordersView.innerHTML = list
+        .map((o) => {
+          const [statusText, statusClass] = STATUS_LABELS[o.status] || [o.status, ''];
+          const warnCancel = o.pnr || ['option', 'option_paid', 'check'].includes(o.status) ? '1' : '';
+
+          const legsHtml = o.flight.itineraries
+            .flat()
+            .map((s) => esc(`${s.from}→${s.to} ${String(s.dep).slice(0, 16).replace('T', ' ')} ${s.flight}`))
+            .join('<br>');
+
+          const canEditScans = !['booked', 'cancelled', 'booking'].includes(o.status);
+          const travelersHtml = o.travelers
+            .map(
+              (t, tIdx) => `
+              <div dir="ltr" style="text-align:start;margin-bottom:6px">
+                ${esc((t.gender === 'MALE' ? 'MR ' : 'MS/MRS ') + t.first_name + ' ' + t.last_name)} · ${esc(TYPE_LABELS[t.type] || t.type)} · ${esc(t.nationality || 'DZ')}
+                <br>DOB ${esc(t.date_of_birth)} · Passport ${esc(t.number)} (exp. ${esc(t.expiry_date)}) ${fileLink(t.scan, 'scan')} ${t.media_uuid ? '<span class="pill good">uploaded</span>' : ''}
+                ${
+                  canEditScans
+                    ? `<label style="display:inline-flex;flex-direction:row;align-items:center;gap:4px;margin-inline-start:6px;width:auto">
+                        <input type="file" accept="image/jpeg,image/png,application/pdf" data-upload-id="${esc(o.id)}" data-upload-i="${tIdx}" style="width:auto;max-width:190px;padding:2px 4px;font-size:.75rem">
+                      </label>`
+                    : ''
+                }
+              </div>`
+            )
+            .join('');
+
+          const requestsHtml =
+            o.requests && o.requests.length
+              ? `
+              <div class="req-list">
+                <b>طلبات الزبون (${o.requests.filter((r) => !r.done).length} مفتوحة)</b>
+                ${o.requests
+                  .map(
+                    (r, idx) => `
+                    <div class="req-item ${r.done ? 'done' : ''}">
+                      <div>
+                        <b>${esc(REQ_LABELS[r.type] || r.type)}</b>
+                        ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+                        <small class="note" dir="ltr">${esc(String(r.at).slice(0, 16).replace('T', ' '))}</small>
+                      </div>
+                      ${r.quote ? `<div class="note">${r.type === 'change' ? 'يدفع الزبون' : 'يُرد للزبون'}: <b>${esc(dz(r.quote.amount))}</b><br>${esc(r.quote.terms)}<br>${r.accepted ? 'وافق الزبون' : 'بانتظار موافقة الزبون'}${r.settled ? ` — سُجّل الدفع (${esc(r.settled.method)})` : ''}</div>` : ''}
+                      ${
+                        r.done
+                          ? `<span class="pill ${r.rejected ? 'bad' : 'good'}">${r.rejected ? `مرفوض: ${esc(r.rejected)}` : 'تمت المعالجة'}</span>`
+                          : [
+                              r.type !== 'other' && !r.settled ? ['quote', 'تحديد المبلغ والشروط'] : null,
+                              r.accepted && !r.settled && r.quote.amount > 0 ? ['settle', r.type === 'change' ? 'استلمت المبلغ' : 'رددت المبلغ'] : null,
+                              r.type === 'other' || (r.accepted && (r.settled || r.quote.amount === 0)) ? ['request_done', 'نُفّذ في Volz: إغلاق'] : null,
+                              r.settled ? null : ['reject', 'رفض'],
+                            ]
+                              .filter(Boolean)
+                              .map(([a, label]) => `<button type="button" class="small" data-a="${a}" data-id="${esc(o.id)}" data-i="${idx}">${label}</button>`)
+                              .join('')
+                      }
+                    </div>`
+                  )
+                  .join('')}
+              </div>`
+              : '';
+
+          const auditHtml =
+            o.history && o.history.length
+              ? `
+              <details class="audit">
+                <summary>سجل التغييرات (${o.history.length})</summary>
+                <ul>
+                  ${o.history
+                    .map(
+                      (h) =>
+                        `<li><span dir="ltr">${esc(String(h.at).slice(0, 19).replace('T', ' '))}</span> — <b>${esc(h.action)}</b>${h.detail ? ': ' + esc(h.detail) : ''}</li>`
+                    )
+                    .join('')}
+                </ul>
+              </details>`
+              : '';
+
+          const deadlineHtml =
+            o.deadline && o.status.startsWith('option')
+              ? `<div class="err">${new Date(o.deadline) < new Date() ? '⚠ انتهى أجل الإصدار: ' : 'آخر أجل لإصدار التذكرة: '}<span dir="ltr">${esc(fmtDate(o.deadline))}</span></div>`
+              : '';
+
+          return `
+            <article class="card" data-warn="${warnCancel}">
+              <div class="row">
+                <b dir="ltr">${esc(o.id)}</b>
+                <span class="pill ${statusClass}">${esc(statusText)}</span>
+              </div>
+              <div dir="ltr">${legsHtml}</div>
+              <div>${travelersHtml}</div>
+              <div class="note">
+                <span dir="ltr">${esc(o.contact.phone_number)}</span> ·
+                <span dir="ltr">${esc(o.contact.email)}</span><br>
+                ${esc(o.contact.municipality)} · ${esc(o.address)}<br>
+                <small dir="ltr">${esc(String(o.created).slice(0, 16).replace('T', ' '))}</small>
+              </div>
+              <div class="row">
+                <span class="price">${esc(dz(o.price))}</span>
+                ${o.promo ? `<span class="note">كود ${esc(o.promo.code)}: −${esc(dz(o.promo.discount))}</span>` : ''}
+                <span>${o.status === 'booked' && o.unpaid ? '<b class="pill bad">مصدرة وغير مدفوعة</b>' : 'الدفع عند الاستلام'}</span>
+              </div>
+              ${o.originalPrice && o.originalPrice !== o.price ? `<div class="note">السعر الأصلي قبل التعديل: ${esc(dz(o.originalPrice))}</div>` : ''}
+              <div class="meta-grid">
+                ${o.pnr ? `<b dir="ltr">PNR: ${esc(o.pnr)}</b>` : ''}
+                ${o.volzId ? `<span dir="ltr">Volz ID: ${esc(o.volzId)}</span>` : ''}
+                ${o.paymentOrder ? `<span dir="ltr">Payment Order: ${esc(typeof o.paymentOrder === 'object' ? JSON.stringify(o.paymentOrder) : o.paymentOrder)}</span>` : ''}
+                ${o.costAtBooking !== undefined ? `<span>التكلفة عند الحجز: ${esc(dz(o.costAtBooking))}</span>` : ''}
+              </div>
+              ${o.holdToCancel ? `<div class="warn-box" style="background:#fde8e8;border-color:#c0392b">الطلب ملغى لكن الـoption ما زال قائماً في Volz: ألغِه من لوحة Volz ثم اضغط <button type="button" data-a="hold_cancelled" data-id="${esc(o.id)}">ألغيته في Volz</button></div>` : ''}
+              ${o.passportExpiringSoon ? '<div class="warn-box">تنبيه: صلاحية أحد الجوازات أقل من 6 أشهر بعد نهاية الرحلة.</div>' : ''}
+              ${o.note ? `<div class="err">${esc(o.note)}</div>` : ''}
+              ${deadlineHtml}
+              ${o.canVoid ? '<div class="err">⚠ يمكن عمل Void اليوم فقط، قبل منتصف الليل (توقيت الجزائر).</div>' : ''}
+              ${o.status === 'booked' && o.unpaid && !o.canVoid ? '<div class="err">⚠ انتهى أجل الـVoid والتذكرة لم تُدفع: حصّل المبلغ أو اتبع مسار الاسترجاع.</div>' : ''}
+              ${o.voided ? `<div class="note">تم الـVoid: ${esc(o.voided.reason)}</div>` : ''}
+              ${requestsHtml}
+              <div class="row row-start">
+                <button type="button" data-print="${esc(o.id)}">طباعة</button>
+                ${o.status !== 'cancelled' ? `<a class="pill good" href="${esc(whatsappLink(o))}" target="_blank" rel="noopener noreferrer">إرسال عبر WhatsApp</a>` : ''}
+                ${o.canVoid ? `<button type="button" class="danger" data-a="void" data-id="${esc(o.id)}">Void التذكرة</button>` : ''}
+                ${o.status === 'new' ? `<button type="button" data-a="book" data-phone="1" data-id="${esc(o.id)}">تأكيد هاتفي: احجز قبل الدفع</button>` : ''}
+                ${o.status === 'option' ? `<button type="button" data-a="issued" data-phone="1" data-id="${esc(o.id)}">تأكيد هاتفي: أصدرت التذكرة</button>` : ''}
+                ${o.status === 'booked' && o.unpaid ? `<button type="button" class="main" data-a="collected" data-id="${esc(o.id)}">استلمت المبلغ</button>` : ''}
+                ${o.status === 'check' ? `<button type="button" data-a="record_pnr" data-id="${esc(o.id)}">يوجد حجز في Volz: سجّل PNR</button>` : ''}
+                ${o.status === 'new' ? `<button type="button" data-a="option" data-id="${esc(o.id)}">حجز option</button>` : ''}
+                ${o.status === 'new' ? `<button type="button" class="main" data-a="paid" data-id="${esc(o.id)}">استلمت المبلغ</button>` : ''}
+                ${o.status === 'option' ? `<button type="button" class="main" data-a="paid" data-id="${esc(o.id)}">استلمت المبلغ</button>` : ''}
+                ${o.status === 'option_paid' ? `<button type="button" class="main" data-a="issued" data-id="${esc(o.id)}">أصدرت التذكرة في Volz</button>` : ''}
+                ${o.status === 'paid' ? `<button type="button" class="main" data-a="book" data-id="${esc(o.id)}">احجز لدى Volz</button>` : ''}
+                ${o.status === 'check' ? `<button type="button" data-a="reset" data-id="${esc(o.id)}">لا يوجد حجز في Volz: أعد الطلب</button>` : ''}
+                ${['new', 'paid', 'option', 'option_paid', 'check'].includes(o.status) ? `<button type="button" class="danger" data-a="cancel" data-id="${esc(o.id)}">إلغاء</button>` : ''}
+              </div>
+              ${auditHtml}
+            </article>`;
+        })
+        .join('');
+
+      ordersView.querySelectorAll('[data-print]').forEach((btn) => {
+        btn.onclick = () => printOrder(list.find((o) => o.id === btn.dataset.print));
+      });
+
+      ordersView.querySelectorAll('[data-a]').forEach((btn) => {
+        btn.onclick = () => {
+          const action = btn.dataset.a;
+          const id = btn.dataset.id;
+          if (action === 'reset' && !confirm('تأكد في لوحة Volz أنه لا يوجد حجز بهذا الاسم، وإلا قد يتكرر الحجز. متابعة؟')) return;
+          if (action === 'issued' && !confirm('هل أصدرت التذكرة فعلاً في لوحة Volz؟ سيتم حذف صور الجوازات نهائياً.')) return;
+          if (action === 'book' && !confirm('سيُرسل الحجز إلى Volz وقد يُخصم من محفظتك. متابعة؟')) return;
+          if (action === 'cancel' && btn.closest('article').dataset.warn && !confirm('ألغِ الحجز في لوحة Volz أولاً. هذا الزر يلغيه عندنا فقط. متابعة؟')) return;
+
+          const payload = { id, action };
+          if (btn.dataset.phone) {
+            if (!confirm('هل أكد الزبون بالهاتف؟ ستصدر التذكرة قبل قبض المبلغ، وآخر أجل للـVoid منتصف الليل.')) return;
+            payload.phone_confirmed = true;
+          }
+          if (action === 'record_pnr') {
+            payload.pnr = prompt('PNR كما يظهر في لوحة Volz');
+            if (!payload.pnr) return;
+            payload.issued = confirm('هل صدرت التذكرة فعلاً؟ (موافق: صدرت. إلغاء: حجز option فقط)');
+          }
+          if (action === 'quote') {
+            const amount = prompt('المبلغ بالدينار (التغيير: ما يدفعه الزبون. الإلغاء أو الاسترجاع: الصافي الذي يُرد له)');
+            if (amount === null || !amount.trim()) return;
+            const terms = prompt('الشروط كاملة (الغرامة، التاريخ الجديد، مدة الاسترجاع...)');
+            if (!terms) return;
+            Object.assign(payload, { amount: Number(amount), terms });
+          }
+          if (action === 'settle') {
+            payload.method = prompt('طريقة الدفع (نقداً، CCP، BaridiMob...)');
+            if (!payload.method) return;
+          }
+          if (action === 'reject') {
+            payload.reason = prompt('سبب الرفض (يظهر للزبون)');
+            if (!payload.reason) return;
+          }
+          if (action === 'void') {
+            if (!confirm('هل نفّذت الـVoid فعلاً في Volz قبل منتصف الليل؟ هذا الزر يسجّله عندنا فقط.')) return;
+            payload.reason = prompt('سبب الـVoid (مثال: الزبون لم يدفع)');
+            if (!payload.reason) return;
+            payload.confirm = true;
+          }
+          if (action === 'request_done' && !confirm('هل نُفّذت العملية فعلاً في Volz؟ الإلغاء والاسترجاع يلغيان الطلب ويحذفان صور الجوازات.')) return;
+          btn.disabled = true;
+          if (action === 'issued') payload.confirm = true;
+          if (btn.dataset.i !== undefined) payload.i = Number(btn.dataset.i);
+          doAction(payload, btn);
+        };
+      });
+
+
+      ordersView.querySelectorAll('[data-upload-id]').forEach((input) => {
+        input.onchange = async () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          showError('');
+          input.disabled = true;
+          try {
+            const scan = await fileToDataUrl(file);
+            const res = await fetch('/api/admin/upload-scan', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Admin': '1' },
+              body: JSON.stringify({
+                id: input.dataset.uploadId,
+                i: Number(input.dataset.uploadI),
+                scan,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              showError(data.error || 'تعذر رفع صورة الجواز');
+            }
+          } catch (err) {
+            showError(err.message || 'تعذر رفع صورة الجواز');
+          } finally {
+            input.disabled = false;
+            input.value = '';
+          }
+          await loadOrders();
+        };
+      });
+
+      const from = offset + 1;
+      const to = Math.min(offset + list.length, totalCount);
+      pager.innerHTML = `
+        <span class="note">عرض ${from}–${to} من أصل ${totalCount}</span>
+        <div class="row row-start">
+          <button type="button" class="small" id="prevPage" ${offset === 0 ? 'disabled' : ''}>السابق</button>
+          <button type="button" class="small" id="nextPage" ${offset + PAGE_SIZE >= totalCount ? 'disabled' : ''}>التالي</button>
+        </div>
+      `;
+      $('#prevPage').onclick = () => {
+        offset = Math.max(0, offset - PAGE_SIZE);
+        loadOrders();
+      };
+      $('#nextPage').onclick = () => {
+        offset += PAGE_SIZE;
+        loadOrders();
+      };
+    }
+
+    // Tabs
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('[data-tab]').forEach((b) =>
+          b.setAttribute('aria-pressed', String(b.dataset.tab === target))
+        );
+        $('#ordersPanel').hidden = target !== 'orders';
+        $('#calendarPanel').hidden = target !== 'calendar';
+        $('#statsPanel').hidden = target !== 'stats';
+        if (target === 'stats') loadStats();
+      };
+    });
+
+    // Statistiques : billets émis, groupés par mois ou par jour (heure d'Alger).
+    let statsBy = 'month';
+    let sold = [];
+    async function loadStats() {
+      $('#statsView').textContent = '...';
+      try {
+        const all = [];
+        let total = 1;
+        while (all.length < total) {
+          const res = await fetch(`/api/admin/orders?status=booked&limit=500&offset=${all.length}`);
+          if (!res.ok) throw new Error(res.status);
+          total = Number(res.headers.get('X-Total-Count') || 0);
+          const page = await res.json();
+          if (!page.length) break;
+          all.push(...page);
+        }
+        sold = all;
+        drawStats();
+      } catch {
+        $('#statsView').textContent = 'تعذر تحميل الإحصائيات';
+      }
+    }
+    function drawStats() {
+      const sum = () => ({ orders: 0, tickets: 0, sales: 0, profit: 0, unpaid: 0, unknown: 0 });
+      const groups = new Map();
+      const all = sum();
+      for (const o of sold) {
+        const at = o.issuedAt || (o.history || []).find((h) => String(h.action).startsWith('ticket_issued'))?.at || o.created;
+        const key = new Date(Date.parse(at) + 3_600_000).toISOString().slice(0, statsBy === 'month' ? 7 : 10);
+        if (!groups.has(key)) groups.set(key, sum());
+        for (const g of [groups.get(key), all]) {
+          g.orders += 1;
+          g.tickets += o.travelers.length;
+          g.sales += Number(o.price) || 0;
+          if (o.costAtBooking === undefined) g.unknown += 1;
+          else g.profit += o.price - o.costAtBooking;
+          if (o.unpaid) g.unpaid += Number(o.price) || 0;
+        }
+      }
+      const card = (title, g) => `
+        <div class="card" style="margin-bottom:10px">
+          <b>${esc(title)}</b>
+          <div class="row"><span>الطلبات / المسافرون</span><b>${g.orders} / ${g.tickets}</b></div>
+          <div class="row"><span>المبيعات</span><b>${esc(dz(g.sales))}</b></div>
+          <div class="row"><span>الربح</span><b>${esc(dz(g.profit))}</b></div>
+          ${g.unpaid ? `<div class="row"><span>منها غير مقبوضة</span><b>${esc(dz(g.unpaid))}</b></div>` : ''}
+          ${g.unknown ? `<p class="note">${g.unknown} طلب بدون تكلفة مسجلة (غير داخل في الربح)</p>` : ''}
+        </div>`;
+      $('#statsView').innerHTML = sold.length
+        ? card('الإجمالي', all) + [...groups].sort((a, b) => b[0].localeCompare(a[0])).map(([k, g]) => card(k, g)).join('')
+        : '<p class="card">لا توجد تذاكر مصدرة بعد.</p>';
+    }
+    document.querySelectorAll('[data-by]').forEach((b) => {
+      b.onclick = () => {
+        statsBy = b.dataset.by;
+        document.querySelectorAll('[data-by]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        drawStats();
+      };
+    });
+
+    $('#filterForm').onsubmit = (e) => {
+      e.preventDefault();
+      offset = 0;
+      loadOrders();
+    };
+    $('#refreshBtn').onclick = () => loadOrders();
+
+    // Calendar UI
+    const defaultDep = new Date(Date.now() + 14 * 864e5).toLocaleDateString('sv');
+    const defaultRet = new Date(Date.now() + 21 * 864e5).toLocaleDateString('sv');
+    $('#calDep').value = defaultDep;
+    $('#calRet').value = defaultRet;
+    $('#calType').onchange = () => {
+      $('#calRetWrap').hidden = $('#calType').value !== 'RT';
+      $('#calRet').required = $('#calType').value === 'RT';
+    };
+
+    // Toutes les compagnies pour les dates choisies (prix de vente, 1 adulte).
+    async function showAllAirlines(type, d) {
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, legs: [{ from: d.origin, to: d.destination, date: d.departure_date }], ret: d.return_date, adults: 1, children: 0, infants: 0, lang: 'ar' }),
+      });
+      const list = await res.json();
+      if (!res.ok || !Array.isArray(list)) return showError(list.error || 'تعذر جلب أسعار الشركات');
+      const best = new Map();
+      list.forEach((f) => {
+        const name = f.airlines.map((a) => a.name || a.code).join(' + ');
+        if (!best.has(name) || f.price < best.get(name)) best.set(name, f.price);
+      });
+      const rows = [...best].sort((a, b) => a[1] - b[1])
+        .map(([n, p]) => `<tr><td>${esc(n)}</td><td>${esc(p)} دج</td></tr>`).join('');
+      $('#calResults').insertAdjacentHTML('beforeend', `
+        <section class="card table-wrap"><h3>كل الشركات — ${esc(d.departure_date)}</h3>
+          <p class="note">سعر البيع للزبون (مع الهامش) لمسافر بالغ واحد.</p>
+          <table><thead><tr><th>الشركة</th><th>أقل سعر</th></tr></thead><tbody>${rows}</tbody></table>
+        </section>`);
+    }
+
+    // Calendrier mensuel des prix (coût Volz), jour le moins cher en vert.
+    function drawCalendar(items, type, d) {
+      const best = new Map();
+      items.forEach((it) => {
+        const day = String(it.departure_date || it.date || '').slice(0, 10);
+        const price = Number(it.price?.grandTotal ?? it.price?.total ?? it.price);
+        if (day && Number.isFinite(price) && (!best.has(day) || price < best.get(day))) best.set(day, price);
+      });
+      if (!best.size) {
+        $('#calResults').innerHTML = '<section class="card"><p>لا توجد أسعار لهذه الفترة.</p></section>';
+        return;
+      }
+      const min = Math.min(...best.values());
+      const months = [...new Set([...best.keys()].map((k) => k.slice(0, 7)))].sort();
+      $('#calResults').innerHTML = months.map((m) => {
+        const [y, mo] = m.split('-').map(Number);
+        let cells = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'].map((n) => `<b>${n}</b>`).join('');
+        cells += '<span></span>'.repeat(new Date(Date.UTC(y, mo - 1, 1)).getUTCDay());
+        for (let n = 1; n <= new Date(Date.UTC(y, mo, 0)).getUTCDate(); n++) {
+          const day = `${m}-${String(n).padStart(2, '0')}`;
+          const p = best.get(day);
+          cells += p === undefined
+            ? `<button type="button" disabled>${n}</button>`
+            : `<button type="button" data-day="${day}" class="${p === min ? 'best' : ''}${day === d.departure_date ? ' sel' : ''}">${n}<small>${esc(p)}</small></button>`;
+        }
+        return `<section class="card"><h3 dir="ltr">${m}</h3><div class="cal-grid">${cells}</div></section>`;
+      }).join('') + '<p class="note">التكلفة بالدينار. اضغط يوماً لمقارنة الشركات.</p>';
+      $('#calResults').querySelectorAll('[data-day]').forEach((b) => {
+        b.onclick = () => {
+          const day = b.dataset.day;
+          $('#calDep').value = day;
+          if (type === 'RT' && $('#calRet').value < day) $('#calRet').value = day;
+          $('#calForm').requestSubmit();
+        };
+      });
+    }
+
+    $('#calForm').onsubmit = async (e) => {
+      e.preventDefault();
+      showError('');
+      const origin = apCode($('#calFrom').value);
+      const destination = apCode($('#calTo').value);
+      if (!origin || !destination) {
+        showError('اختر المطار من القائمة أو أدخل رمزاً صحيحاً من 3 أحرف.');
+        return;
+      }
+      const tripType = $('#calType').value;
+      const dest = { origin, destination, departure_date: $('#calDep').value };
+      if (tripType === 'RT') dest.return_date = $('#calRet').value;
+
+      $('#calBtn').disabled = true;
+      try {
+        const res = await fetch('/api/admin/calendar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin': '1' },
+          body: JSON.stringify({ trip_type: tripType, destinations: [dest], page: 1, per_page: 20 }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError((data.error || 'تعذر جلب التقويم') + (data.detail ? ` — ${data.detail}` : ''));
+          return;
+        }
+        const items = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
+        if (!items.length) {
+          $('#calResults').innerHTML = `<section class="card"><pre dir="ltr" style="margin:0;white-space:pre-wrap;font-size:.82rem">${esc(JSON.stringify(data, null, 2))}</pre></section>`;
+          return;
+        }
+        drawCalendar(items, tripType, dest);
+        await showAllAirlines(tripType, dest);
+      } catch (err) {
+        showError('تعذر الاتصال بالخادم');
+        console.error(err);
+      } finally {
+        $('#calBtn').disabled = false;
+      }
+    };
+
+    // Réglages de marge : générale + par compagnie
+    let SETTINGS = null;
+    function drawSettings() {
+      const s = SETTINGS;
+      const codes = [...new Set([...Object.keys(s.airlines), ...Object.keys(s.air)])].sort();
+      $('#mkb').innerHTML = `<p class="note">الهامش مبلغ بالدينار يُضاف إلى سعر Volz عن كل مسافر (بالغ أو طفل). اترك خانة الشركة فارغة لتأخذ الهامش العام. إذا جمع الحجز شركتين، يُطبَّق الأعلى. يسري التغيير على البحوث الجديدة ولا يغيّر طلبات سابقة.</p>
+        <label>الهامش العام (دج)<input id="mdef" type="number" min="0" max="500000" step="1" value="${esc(s.def)}" dir="ltr"></label>
+        ${codes.map((c) => `<label>${esc(s.airlines[c] || c)} <small dir="ltr">${esc(c)}</small><input class="mair" data-c="${esc(c)}" type="number" min="0" max="500000" step="1" placeholder="الهامش العام" value="${esc(s.air[c] ?? '')}" dir="ltr"></label>`).join('') || '<p class="note">ستظهر شركات الطيران هنا بعد أول عمليات البحث. يمكنك إضافتها يدوياً بالأسفل.</p>'}
+        <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="minf" ${s.infants ? 'checked' : ''}> احتساب الهامش على الرضع أيضاً (الافتراضي: البالغون والأطفال فقط)</label>
+        <div class="grid"><label>إضافة شركة (رمز من حرفين، مثل MS)<input id="mnc" maxlength="2" dir="ltr" autocomplete="off"></label><label>اسمها (اختياري)<input id="mnn" maxlength="60"></label></div>
+        <button type="button" class="main" id="msave">حفظ الهامش</button><p id="mmsg" role="status" style="margin:0"></p>`;
+      $('#msave').onclick = async (e) => {
+        e.target.disabled = true;
+        showError('');
+        $('#mmsg').textContent = '';
+        try {
+          const air = {};
+          document.querySelectorAll('.mair').forEach((i) => { air[i.dataset.c] = i.value; });
+          const nc = $('#mnc').value.trim().toUpperCase();
+          const names = {};
+          if (nc) {
+            air[nc] = air[nc] ?? '';
+            const nn = $('#mnn').value.trim();
+            if (nn) names[nc] = nn;
+          }
+          const r = await fetch('/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin': '1' },
+            body: JSON.stringify({ def: $('#mdef').value, air, names, infants: $('#minf').checked }),
+          });
+          const j = await r.json();
+          if (!r.ok) {
+            showError(j.error || 'تعذر الحفظ');
+          } else {
+            SETTINGS = j;
+            drawSettings();
+            $('#mmsg').textContent = 'تم الحفظ';
+          }
+        } catch (x) {
+          showError('تعذر الاتصال. أعد المحاولة');
+        } finally {
+          e.target.disabled = false;
+        }
+      };
+    }
+    async function loadSettings() {
+      try {
+        const r = await fetch('/api/admin/settings');
+        if (r.ok && !$('#mk').open) {
+          SETTINGS = await r.json();
+          drawSettings();
+        }
+      } catch (e) { /* ignoré */ }
+    }
+
+    document.querySelectorAll('[data-days]').forEach((b) => {
+      b.onclick = () => {
+        const n = b.dataset.days;
+        const day = n === '' ? '' : new Date(Date.now() + 3_600_000 - Number(n) * 86_400_000).toISOString().slice(0, 10);
+        $('#filterFrom').value = $('#filterTo').value = day;
+        offset = 0;
+        loadOrders();
+      };
+    });
+
+    async function sendPromo(body) {
+      const r = await fetch('/api/admin/promos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin': '1' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) return showError((await r.json()).error || 'تعذر حفظ الكود');
+      showError('');
+      await loadPromos();
+    }
+    async function loadPromos() {
+      const r = await fetch('/api/admin/promos');
+      if (!r.ok) return;
+      $('#prList').innerHTML = (await r.json()).map((p) => `
+        <div class="row" style="margin-top:8px">
+          <span><b dir="ltr">${esc(p.code)}</b> · ${esc(p.value)} ${p.type === 'percent' ? '%' : 'دج'} · ${esc(p.uses)}/${esc(p.maxUses)}${p.expires ? ' · ' + esc(p.expires) : ''}${p.active ? '' : ' · موقوف'}</span>
+          <button type="button" class="small" data-code="${esc(p.code)}">${p.active ? 'إيقاف' : 'تفعيل'}</button>
+        </div>`).join('');
+      $('#prList').querySelectorAll('[data-code]').forEach((b) => {
+        b.onclick = () => sendPromo({ code: b.dataset.code, toggle: true });
+      });
+    }
+    $('#promoForm').onsubmit = (e) => {
+      e.preventDefault();
+      sendPromo({ code: $('#prCode').value, type: $('#prType').value, value: $('#prValue').value, maxUses: $('#prMax').value, expires: $('#prExp').value });
+    };
+    loadPromos();
+
+    loadSettings();
+    loadOrders();
+    setInterval(() => {
+      if (!document.hidden && !$('#ordersPanel').hidden && !ordersView.querySelector('button:disabled')) {
+        loadOrders();
+      }
+    }, 60_000);
+  </script>
+</body>
+</html>

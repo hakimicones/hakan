@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hakan Travel and Tourism</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="tabs" id="navTabs"></div>
+      <button type="button" id="langBtn" class="small"></button>
+    </div>
+
+    <div class="hero">
+      <span class="years"><b>30</b><span id="yearsText"></span></span>
+      <div class="logo"><img src="/logo.png" alt="Hakan Travel and Tourism"></div>
+      <p class="title" id="taglineText"></p>
+    </div>
+
+    <p class="err" id="errBox" role="alert"></p>
+    <main id="view"></main>
+
+    <footer class="call"><span id="footerText"></span><b>0770131540</b></footer>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script src="/airports.js"></script>
+  <script>
+    'use strict';
+
+    const $ = (sel) => document.querySelector(sel);
+    const view = $('#view');
+    const errBox = $('#errBox');
+    const { t, getLang, setLang, serverError } = window.I18N;
+
+    const esc = (val) =>
+      String(val ?? '').replace(/[&<>"']/g, (ch) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])
+      );
+
+    const formatPrice = (num) =>
+      `${Number(num).toLocaleString(getLang() === 'fr' ? 'fr-FR' : 'fr-DZ')} ${t('currency')}`;
+
+    function localDate(offsetDays = 0, baseDateStr = null) {
+      const base = baseDateStr ? new Date(baseDateStr + 'T12:00:00') : new Date();
+      base.setDate(base.getDate() + offsetDays);
+      return base.toLocaleDateString('sv');
+    }
+
+    function extractDateOnly(iso) {
+      return String(iso || '').slice(0, 10);
+    }
+
+    const state = {
+      tab: 'book', // 'book' | 'track'
+      screen: 'home', // 'home' | 'results' | 'checkout' | 'done'
+      airlineFilter: '',
+      search: {
+        type: 'RT',
+        adults: 1,
+        children: 0,
+        infants: 0,
+        ret: localDate(21),
+        legs: [{ from: 'ALG', to: 'IST', date: localDate(14) }],
+      },
+      results: null,
+      selectedFlight: null,
+      priceInfo: null,
+      lastOrder: null,
+      trackForm: { id: '', phone: '' },
+      trackedOrder: null,
+      trackFeedback: '',
+    };
+
+    function showError(msg) {
+      errBox.textContent = msg || '';
+      if (msg) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function postJson(url, body) {
+      showError('');
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      let data = null;
+      if (contentType.includes('application/json')) {
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+      }
+
+      if (!response.ok) {
+        const message = data && data.error ? serverError(data.error) : `${t('errBadResponse')} (${response.status})`;
+        showError(message);
+        const err = new Error(message);
+        err.handled = true;
+        err.data = data || {};
+        throw err;
+      }
+
+      if (!data) {
+        const message = t('errBadResponse');
+        showError(message);
+        const err = new Error(message);
+        err.handled = true;
+        throw err;
+      }
+
+      return data;
+    }
+
+    async function withBusy(btn, fn) {
+      if (btn) btn.disabled = true;
+      try {
+        await fn();
+      } catch (err) {
+        if (!err || !err.handled) {
+          showError(t('errNetwork'));
+          console.error(err);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // Réduit les photos lourdes (max 2000 px, JPEG). Les PDF et petits fichiers restent intacts.
+    async function shrinkImage(file) {
+      if (!file || !file.type.startsWith('image/') || file.size <= 1_000_000) return file;
+      try {
+        const img = await createImageBitmap(file);
+        const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+        return blob && blob.size < file.size ? blob : file;
+      } catch {
+        return file;
+      }
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        if (file.size > 4_000_000) {
+          showError(t('errFileSize'));
+          const err = new Error(t('errFileSize'));
+          err.handled = true;
+          return reject(err);
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('File read failed'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderChrome() {
+      $('#yearsText').textContent = t('yearsBadge');
+      $('#taglineText').textContent = t('tagline');
+      $('#footerText').textContent = t('footerCall');
+      $('#langBtn').textContent = t('langToggle');
+      $('#navTabs').innerHTML = `
+        <button type="button" class="small" data-nav="book" aria-pressed="${state.tab === 'book'}">${esc(t('tabBook'))}</button>
+        <button type="button" class="small" data-nav="track" aria-pressed="${state.tab === 'track'}">${esc(t('tabTrack'))}</button>
+      `;
+      $('#navTabs').querySelectorAll('[data-nav]').forEach((btn) => {
+        btn.onclick = () => {
+          showError('');
+          // Deuxième appui sur « Réserver » : retour à la première page.
+          if (btn.dataset.nav === 'book' && state.tab === 'book') return goHome();
+          state.tab = btn.dataset.nav;
+          if (state.tab === 'book' && state.screen !== 'done') state.screen = state.selectedFlight && state.priceInfo ? state.screen : state.screen === 'dates' && state.cal ? 'dates' : location.hash === '#results' && state.results ? 'results' : 'home';
+          render();
+        };
+      });
+    }
+
+    function renderFlight(itineraries) {
+      return itineraries
+        .map((segments) =>
+          segments
+            .map(
+              (seg) => `
+              <div class="pass">
+                <div>
+                  <div class="code">${esc(seg.from)}</div>
+                  <small>${esc(seg.dep).slice(0, 16).replace('T', ' ')}</small>
+                </div>
+                <div class="note">${esc(seg.carrier)}<br>${esc(seg.flight)}</div>
+                <div>
+                  <div class="code">${esc(seg.to)}</div>
+                  <small>${esc(seg.arr).slice(0, 16).replace('T', ' ')}</small>
+                </div>
+              </div>`
+            )
+            .join('')
+        )
+        .join('<hr class="sep">');
+    }
+
+    function inputField(id, labelText, value, type = 'text', extra = '') {
+      return `<label>${esc(labelText)}<input id="${id}" type="${type}" value="${esc(value)}" required ${extra}></label>`;
+    }
+
+    function readSearchForm() {
+      const q = state.search;
+      if ($('#adults')) q.adults = Math.min(9, Math.max(1, Number($('#adults').value) || 1));
+      if ($('#children')) q.children = Math.min(8, Math.max(0, Number($('#children').value) || 0));
+      if ($('#infants')) q.infants = Math.min(q.adults, Math.max(0, Number($('#infants').value) || 0));
+
+      q.legs.forEach((leg, i) => {
+        const fromEl = $('#from' + i);
+        const toEl = $('#to' + i);
+        const dateEl = $('#date' + i);
+        if (!fromEl || !toEl || !dateEl) return;
+        leg.from = apCode(fromEl.value) || '';
+        leg.to = apCode(toEl.value) || '';
+        leg.date = dateEl.value;
+      });
+
+      if ($('#ret')) q.ret = $('#ret').value;
+    }
+
+    function renderAirlineChips(results) {
+      const map = new Map();
+      results.forEach((f) =>
+        f.airlines.forEach((a) => {
+          const existing = map.get(a.code);
+          if (!existing || f.price < existing.price) {
+            map.set(a.code, { ...a, price: f.price });
+          }
+        })
+      );
+      if (map.size <= 1) return '';
+
+      const chips = [...map.values()]
+        .map(
+          (a) =>
+            `<button type="button" class="small" data-air="${esc(a.code)}" aria-pressed="${state.airlineFilter === a.code}">${esc(a.name)} · ${esc(formatPrice(a.price))}</button>`
+        )
+        .join('');
+
+      return `
+        <div class="row row-start">
+          <button type="button" class="small" data-air="" aria-pressed="${!state.airlineFilter}">${esc(t('allAirlines'))}</button>
+          ${chips}
+        </div>
+      `;
+    }
+
+    function renderHome() {
+      const q = state.search;
+      const results = state.results;
+      if (results && state.airlineFilter && !results.some((f) => f.airlines.some((a) => a.code === state.airlineFilter))) {
+        state.airlineFilter = '';
+      }
+      const shown = results
+        ? results.filter((f) => !state.airlineFilter || f.airlines.some((a) => a.code === state.airlineFilter))
+        : null;
+
+      const visibleLegs = q.type === 'MC' ? q.legs : q.legs.slice(0, 1);
+      const minRetDate = visibleLegs[0]?.date || localDate(0);
+
+      const legsHtml = visibleLegs
+        .map(
+          (leg, i) => `
+          <div class="leg-row">
+            <div class="grid">
+              ${inputField('from' + i, t('from'), leg.from ? apLabel(leg.from) : '', 'text', 'class="ap" autocomplete="off"')}
+              ${inputField('to' + i, t('to'), leg.to ? apLabel(leg.to) : '', 'text', 'class="ap" autocomplete="off"')}
+              ${inputField('date' + i, t('depDate'), leg.date, 'date', `min="${localDate(0)}"`)}
+              ${q.type === 'RT' ? inputField('ret', t('retDate'), q.ret < minRetDate ? minRetDate : q.ret, 'date', `min="${minRetDate}"`) : ''}
+            </div>
+            ${
+              q.type === 'MC' && visibleLegs.length > 2
+                ? `<div><button type="button" class="small danger" data-remove-leg="${i}">${esc(t('removeLeg'))}</button></div>`
+                : ''
+            }
+          </div>`
+        )
+        .join('');
+
+      const resultsHtml = results
+        ? results.length
+          ? renderAirlineChips(results) +
+            shown
+              .map(
+                (f, i) => `
+                <article class="card">
+                  ${renderFlight(f.itineraries)}
+                  <div class="row">
+                    <span class="price">${esc(formatPrice(f.price))}</span>
+                    <button type="button" class="main" data-pick="${i}">${esc(t('bookNow'))}</button>
+                  </div>
+                </article>`
+              )
+              .join('')
+          : `<section class="card">${esc(t('noFlights'))}</section>`
+        : '';
+
+      if (state.screen === 'results' && results) {
+        const summary = visibleLegs
+          .map((l) => `<span dir="ltr">${esc(l.from)} → ${esc(l.to)}</span> <small class="note">${esc(l.date)}</small>`)
+          .join('<br>');
+        view.innerHTML = `
+          <section class="card">
+            <div class="row"><div>${summary}</div>
+            <button type="button" class="small" id="editSearchBtn">${esc(t('editSearch'))}</button></div>
+          </section>
+          <h2>${esc(t('resultsTitle'))}</h2>
+          ${resultsHtml}
+        `;
+        $('#editSearchBtn').onclick = goHome;
+        bindResults(shown);
+        return;
+      }
+
+      if (state.screen === 'dates' && state.cal) {
+        renderDates();
+        return;
+      }
+
+      view.innerHTML = `
+        <form class="card" id="searchForm">
+          <div class="row row-start">
+            <button type="button" class="small" data-trip="RT" aria-pressed="${q.type === 'RT'}">${esc(t('tripRT'))}</button>
+            <button type="button" class="small" data-trip="OW" aria-pressed="${q.type === 'OW'}">${esc(t('tripOW'))}</button>
+            <button type="button" class="small" data-trip="MC" aria-pressed="${q.type === 'MC'}">${esc(t('tripMC'))}</button>
+          </div>
+          <button type="button" class="main" id="datesBtn" style="width:100%;margin-bottom:8px">${esc(t('calCompare'))}</button>
+          ${legsHtml}
+          ${q.type === 'MC' && q.legs.length < 4 ? `<button type="button" class="small" id="addLegBtn">${esc(t('addLeg'))}</button>` : ''}
+          <div class="grid">
+            ${inputField('adults', t('adults'), q.adults, 'number', 'min="1" max="9"')}
+            ${inputField('children', t('children'), q.children, 'number', 'min="0" max="8"')}
+            ${inputField('infants', t('infants'), q.infants, 'number', `min="0" max="${q.adults}"`)}
+          </div>
+          <button type="submit" class="main" id="searchBtn">${esc(t('search'))}</button>
+        </form>
+      `;
+
+      const addLeg = () => {
+        const prev = q.legs.at(-1);
+        q.legs.push({ from: prev.to, to: prev.from, date: prev.date });
+      };
+
+      // Keep return date >= departure date dynamically
+      if ($('#date0') && $('#ret')) {
+        $('#date0').addEventListener('change', () => {
+          $('#ret').min = $('#date0').value || localDate(0);
+          if ($('#ret').value && $('#ret').value < $('#date0').value) {
+            $('#ret').value = $('#date0').value;
+          }
+        });
+      }
+
+      // Keep infants max <= adults dynamically
+      if ($('#adults') && $('#infants')) {
+        $('#adults').addEventListener('change', () => {
+          const maxInf = Math.min(9, Math.max(1, Number($('#adults').value) || 1));
+          $('#infants').max = String(maxInf);
+          if (Number($('#infants').value) > maxInf) $('#infants').value = String(maxInf);
+        });
+      }
+
+      view.querySelectorAll('[data-trip]').forEach((btn) => {
+        btn.onclick = () => {
+          readSearchForm();
+          q.type = btn.dataset.trip;
+          if (q.type === 'MC' && q.legs.length < 2) addLeg();
+          renderHome();
+        };
+      });
+
+      if ($('#addLegBtn')) {
+        $('#addLegBtn').onclick = () => {
+          readSearchForm();
+          if (q.legs.length < 4) addLeg();
+          renderHome();
+        };
+      }
+
+      view.querySelectorAll('[data-remove-leg]').forEach((btn) => {
+        btn.onclick = () => {
+          readSearchForm();
+          const idx = Number(btn.dataset.removeLeg);
+          if (q.legs.length > 2) q.legs.splice(idx, 1);
+          renderHome();
+        };
+      });
+
+      $('#searchBtn').onclick = () => { wantDates = false; };
+      $('#datesBtn').onclick = () => { wantDates = true; $('#searchForm').requestSubmit(); };
+      $('#searchForm').onsubmit = (e) => {
+        e.preventDefault();
+        readSearchForm();
+        const activeLegs = q.type === 'MC' ? q.legs.slice(0, 4) : q.legs.slice(0, 1);
+        if (activeLegs.some((leg) => !leg.from || !leg.to)) {
+          showError(t('errPickCity'));
+          return;
+        }
+        if (activeLegs.some((leg) => leg.from === leg.to)) {
+          showError(t('errSameCity'));
+          return;
+        }
+        const dates = q.type === 'RT' ? [activeLegs[0].date, q.ret] : activeLegs.map((leg) => leg.date);
+        if (dates.some((d, i) => i > 0 && d < dates[i - 1])) {
+          showError(t('errDatesOrder'));
+          return;
+        }
+        if (q.infants > q.adults) {
+          showError(t('errInfantRatio'));
+          return;
+        }
+        if (q.adults + q.children > 9) {
+          showError(t('errMaxSeats'));
+          return;
+        }
+
+        state.airlineFilter = '';
+        if (wantDates && q.type !== 'MC') {
+          wantDates = false;
+          withBusy($('#datesBtn'), () => openDates({ ...q, legs: activeLegs }));
+          return;
+        }
+        withBusy($('#searchBtn'), async () => {
+          state.results = await postJson('/api/search', { ...q, legs: activeLegs, lang: getLang() });
+          state.lastSearch = { ...q, legs: activeLegs };
+          state.calendar = null;
+          state.screen = 'results';
+          history.pushState(null, '', '#results');
+          render();
+          window.scrollTo(0, 0);
+        });
+      };
+
+    }
+
+    // Choix des jours aller / retour selon le prix (prix indicatifs, un sens).
+    function monthHtml(days, leg, chosen, minDay) {
+      if (!days.length) return `<p class="note">${esc(t('calEmpty'))}</p>`;
+      const best = new Map();
+      days.forEach((d) => { if (!best.has(d.date) || d.price < best.get(d.date)) best.set(d.date, d.price); });
+      const usable = [...best].filter(([day]) => day >= minDay);
+      const min = Math.min(...usable.map(([, p]) => p));
+      return [...new Set([...best.keys()].map((k) => k.slice(0, 7)))].sort().map((m) => {
+        const [y, mo] = m.split('-').map(Number);
+        let cells = t('calDays').split(' ').map((n) => `<b>${esc(n)}</b>`).join('');
+        cells += '<span></span>'.repeat(new Date(Date.UTC(y, mo - 1, 1)).getUTCDay());
+        for (let n = 1; n <= new Date(Date.UTC(y, mo, 0)).getUTCDate(); n++) {
+          const day = `${m}-${String(n).padStart(2, '0')}`;
+          const p = best.get(day);
+          cells += p === undefined || day < minDay
+            ? `<button type="button" disabled>${n}</button>`
+            : `<button type="button" data-leg="${leg}" data-day="${day}" class="${p === min ? 'best' : ''}${day === chosen ? ' sel' : ''}">${n}<small>${esc(p)}</small></button>`;
+        }
+        return `<h3 dir="ltr">${m}</h3><div class="cal-grid">${cells}</div>`;
+      }).join('');
+    }
+
+    let wantDates = false;
+
+    // Retour au formulaire (la saisie est conservée).
+    function goHome() {
+      showError('');
+      state.selectedFlight = null;
+      state.priceInfo = null;
+      state.screen = 'home';
+      history.replaceState(null, '', location.pathname);
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    function renderDates() {
+      const c = state.cal;
+      const rt = c.q.type === 'RT';
+      const today = new Date().toLocaleDateString('en-CA');
+      const ready = c.go && (!rt || c.back);
+      const leg = rt && c.leg === 'back' ? 'back' : 'go';
+      const tab = (k, label) => `<button type="button" data-tab="${k}" aria-pressed="${leg === k}" style="flex:1;flex-direction:column">${esc(t(label))}<br><b dir="ltr">${esc(c[k] || '—')}</b></button>`;
+      view.innerHTML = `
+        <div><button type="button" class="small" id="calEditBtn">${esc(t('back'))} · ${esc(t('editSearch'))}</button></div>
+        <section class="card">
+          <div class="row" style="gap:6px">${tab('go', 'calGo')}${rt ? tab('back', 'calBack') : ''}</div>
+          ${leg === 'go' ? monthHtml(c.out, 'go', c.go, today) : monthHtml(c.ret, 'back', c.back, c.go || today)}
+          <button type="button" id="calShow" style="width:100%;margin-top:8px" ${ready ? '' : 'disabled'}>${esc(t('calShow'))}</button>
+          <p class="note">${esc(t('calNote'))}</p>
+        </section>`;
+      $('#calEditBtn').onclick = goHome;
+      view.querySelectorAll('[data-tab]').forEach((b) => {
+        b.onclick = () => { c.leg = b.dataset.tab; renderDates(); };
+      });
+      view.querySelectorAll('[data-day]').forEach((b) => {
+        b.onclick = () => {
+          c[b.dataset.leg] = b.dataset.day;
+          if (c.back && c.go && c.back < c.go) c.back = '';
+          if (b.dataset.leg === 'go') c.leg = 'back';
+          renderDates();
+        };
+      });
+      $('#calShow').onclick = () => withBusy($('#calShow'), async () => {
+        const next = { ...c.q, legs: [{ ...c.q.legs[0], date: c.go }] };
+        if (rt) next.ret = c.back;
+        // Garder les dates choisies dans le formulaire.
+        state.search.legs[0].date = c.go;
+        if (rt) state.search.ret = c.back;
+        state.results = await postJson('/api/search', { ...next, lang: getLang() });
+        state.lastSearch = next;
+        state.airlineFilter = '';
+        state.screen = 'results';
+        history.pushState(null, '', '#results');
+        render();
+        window.scrollTo(0, 0);
+      });
+    }
+
+    async function openDates(q) {
+      const leg = q.legs[0];
+      const out = await postJson('/api/calendar', { type: 'OW', legs: [leg] });
+      const ret = q.type === 'RT'
+        ? await postJson('/api/calendar', { type: 'OW', legs: [{ from: leg.to, to: leg.from, date: q.ret }] })
+        : [];
+      state.cal = { q, out, ret, go: '', back: '' };
+      state.screen = 'dates';
+      history.pushState(null, '', '#dates');
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    function bindResults(shown) {
+      view.querySelectorAll('[data-air]').forEach((btn) => {
+        btn.onclick = () => {
+          state.airlineFilter = btn.dataset.air;
+          renderHome();
+        };
+      });
+
+      view.querySelectorAll('[data-pick]').forEach((btn) => {
+        btn.onclick = () =>
+          withBusy(btn, async () => {
+            const flight = shown[Number(btn.dataset.pick)];
+            const priceInfo = await postJson('/api/price', { key: flight.key });
+            state.selectedFlight = flight;
+            state.priceInfo = priceInfo;
+            history.pushState(null, '', '#checkout');
+            state.screen = 'checkout';
+            render();
+          });
+      });
+    }
+
+    function renderCheckout() {
+      const f = state.selectedFlight;
+      const p = state.priceInfo;
+      if (!f || !p) {
+        state.screen = 'home';
+        renderHome();
+        return;
+      }
+
+      const count = p.adults + p.children + p.infants;
+      const lastArrDate = extractDateOnly(f.itineraries.at(-1).at(-1).arr);
+      const minPassportExp = localDate(1, lastArrDate);
+      const accept = 'accept="image/jpeg,image/png,application/pdf"';
+
+      const travelersHtml = Array.from({ length: count }, (_, i) => {
+        const isAdult = i < p.adults;
+        const isChild = !isAdult && i < p.adults + p.children;
+        const typeLabel = isAdult ? t('typeAdult') : isChild ? t('typeChild') : t('typeInfant');
+
+        const titleOrGender = isAdult
+          ? `<label>${esc(t('title'))}<select id="ti${i}"><option value="MR">MR</option><option value="MRS">MRS</option><option value="MS">MS</option></select></label>`
+          : `<label>${esc(t('gender'))}<select id="ti${i}"><option value="MR">${esc(t('male'))}</option><option value="MS">${esc(t('female'))}</option></select></label>`;
+
+        return `
+          <h2>${esc(t('traveler'))} ${i + 1} (${esc(typeLabel)})</h2>
+          <div class="grid">
+            ${titleOrGender}
+            ${inputField('fn' + i, t('firstName'), '', 'text', `pattern="[A-Za-z][A-Za-z'\\- ]*" autocomplete="off" maxlength="40"`)}
+            ${inputField('ln' + i, t('lastName'), '', 'text', `pattern="[A-Za-z][A-Za-z'\\- ]*" autocomplete="off" maxlength="40"`)}
+            ${inputField('dob' + i, t('dob'), '', 'date', `max="${localDate(0)}"`)}
+            ${inputField('nat' + i, t('nationality'), 'DZ', 'text', 'list="natList" pattern="[A-Za-z]{2}" maxlength="2" autocomplete="off" dir="ltr"')}
+            ${inputField('pn' + i, t('passportNo'), '', 'text', 'pattern="[A-Za-z0-9]{5,20}" autocomplete="off" dir="ltr"')}
+            ${inputField('px' + i, t('passportExp'), '', 'date', `min="${minPassportExp}"`)}
+            <label>${esc(t(p.docRequired ? 'passportScan' : 'passportScanOpt'))}<input type="file" id="sc${i}" ${accept} ${p.docRequired ? 'required' : ''}></label>
+          </div>
+        `;
+      }).join('');
+
+      const natOptions = ['DZ', 'FR', 'TN', 'MA', 'EG', 'TR', 'SA', 'AE', 'QA', 'ES', 'IT', 'DE', 'GB', 'BE', 'CH', 'NL', 'CA', 'US', 'CN', 'LY', 'MR']
+        .map((c) => `<option value="${c}"></option>`)
+        .join('');
+
+      view.innerHTML = `
+        <div><button type="button" class="small" id="backBtn">${esc(t('back'))}</button></div>
+        <section class="card">
+          ${renderFlight(f.itineraries)}
+          <span class="price pp">${esc(formatPrice(p.price))}</span>
+        </section>
+        <form id="orderForm" class="card">
+          <datalist id="natList">${natOptions}</datalist>
+          <input type="text" id="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+          <p class="note">${esc(t('passportHint'))}</p>
+          ${travelersHtml}
+          <h2>${esc(t('contactHeading'))}</h2>
+          <div class="grid">
+            ${inputField('email', t('email'), '', 'email', 'dir="ltr"')}
+            ${inputField('phone', t('phone'), '', 'tel', 'dir="ltr" placeholder="0550000000"')}
+            ${inputField('mun', t('municipality'), '')}
+          </div>
+          <h2>${esc(t('codHeading'))}</h2>
+          <p class="note">${esc(t('codNote1'))} <b class="pp">${esc(formatPrice(p.price))}</b> ${esc(t('codNote2'))}</p>
+          ${inputField('addr', t('deliveryAddress'), '')}
+          <label>${esc(t('promoLabel'))}<input type="text" id="promo" maxlength="20" autocapitalize="characters" dir="ltr"></label>
+          <button type="button" class="small" id="promoBtn">${esc(t('promoApply'))}</button>
+          <p class="note" id="promoMsg"></p>
+          <label class="note" style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" id="cn" required> <span>${esc(t('confirmNames'))}</span></label>
+          <button type="submit" class="main" id="submitOrderBtn">${esc(t('submitOrder'))}</button>
+        </form>
+      `;
+
+      $('#backBtn').onclick = () => {
+        showError('');
+        state.selectedFlight = null;
+        state.priceInfo = null;
+        history.back();
+      };
+
+      let promoCode = '';
+      // Avec un code : ancien prix barré, nouveau prix à côté.
+      const showPrice = (value) => view.querySelectorAll('.pp').forEach((el) => {
+        el.innerHTML = value < p.price
+          ? `<s style="opacity:.55;font-size:.75em">${esc(formatPrice(p.price))}</s> <span style="color:#1c6b3a">${esc(formatPrice(value))}</span>`
+          : esc(formatPrice(p.price));
+      });
+      $('#promo').oninput = () => { promoCode = ''; $('#promoMsg').textContent = ''; showPrice(p.price); };
+      $('#promoBtn').onclick = () => withBusy($('#promoBtn'), async () => {
+        showPrice(p.price);
+        promoCode = '';
+        $('#promoMsg').textContent = '';
+        const code = $('#promo').value.trim();
+        if (!code) return;
+        const r = await postJson('/api/promo', { key: f.key, code, lang: getLang() });
+        promoCode = r.code;
+        showPrice(p.price - r.discount);
+        $('#promoMsg').textContent = `${t('promoOk')} −${formatPrice(r.discount)}`;
+      });
+
+      $('#orderForm').onsubmit = (e) => {
+        e.preventDefault();
+        withBusy($('#submitOrderBtn'), async () => {
+          const travelers = [];
+          for (let i = 0; i < count; i++) {
+            const scanInput = $('#sc' + i);
+            travelers.push({
+              first_name: $('#fn' + i).value.trim(),
+              last_name: $('#ln' + i).value.trim(),
+              date_of_birth: $('#dob' + i).value,
+              gender: $('#ti' + i).value === 'MR' ? 'MALE' : 'FEMALE',
+              nationality: ($('#nat' + i).value.trim() || 'DZ').toUpperCase(),
+              number: $('#pn' + i).value.trim().toUpperCase(),
+              expiry_date: $('#px' + i).value,
+              scan: scanInput ? await fileToDataUrl(await shrinkImage(scanInput.files[0])) : '',
+            });
+          }
+
+          try {
+            if (travelers.reduce((n, x) => n + x.scan.length, 0) > 39_000_000) {
+              throw new Error(t('scanTooBig'));
+            }
+            const res = await postJson('/api/order', {
+              key: f.key,
+              expected_price: p.price,
+              promo: $('#promo').value.trim(),
+              confirm_names: $('#cn').checked,
+              website: $('#website').value,
+              travelers,
+              email: $('#email').value.trim(),
+              phone: $('#phone').value.trim(),
+              municipality: $('#mun').value.trim(),
+              address: $('#addr').value.trim(),
+            });
+            state.lastOrder = res;
+            state.trackForm = { id: res.id, phone: $('#phone').value.trim() };
+            state.selectedFlight = null;
+            state.priceInfo = null;
+            state.screen = 'done';
+            render();
+          } catch (err) {
+            if (err.data && err.data.newPrice !== undefined) {
+              p.price = err.data.newPrice;
+              document.querySelectorAll('.pp').forEach((el) => {
+                el.textContent = formatPrice(err.data.newPrice);
+              });
+            }
+            throw err;
+          }
+        });
+      };
+    }
+
+    function renderDone() {
+      const ord = state.lastOrder;
+      if (!ord) {
+        state.screen = 'home';
+        renderHome();
+        return;
+      }
+
+      view.innerHTML = `
+        <section class="card">
+          <h2>${esc(t('orderReceived'))} <span dir="ltr">${esc(ord.id)}</span></h2>
+          <span class="price">${esc(formatPrice(ord.price))}</span>
+          <p>${ord.option ? esc(t('optionCreated')) + ' ' : ''}${esc(t('orderNextSteps'))}</p>
+          ${ord.passportExpiringSoon ? `<p class="warn-box">${esc(t('passportWarn'))}</p>` : ''}
+          <div class="row row-start">
+            <button type="button" class="main" id="goTrackBtn">${esc(t('tabTrack'))}</button>
+            <button type="button" id="newSearchBtn">${esc(t('newSearch'))}</button>
+          </div>
+        </section>
+      `;
+
+      $('#goTrackBtn').onclick = () => {
+        state.tab = 'track';
+        state.trackedOrder = null;
+        render();
+      };
+      $('#newSearchBtn').onclick = () => {
+        state.lastOrder = null;
+        state.results = null;
+        history.replaceState(null, '', location.pathname);
+        state.screen = 'home';
+        render();
+      };
+    }
+
+    function publicStatusLabel(status) {
+      const map = {
+        received: ['statusReceived', ''],
+        confirmed: ['statusConfirmed', 'good'],
+        issued: ['statusIssued', 'good'],
+        cancelled: ['statusCancelled', 'bad'],
+      };
+      const [key, cls] = map[status] || map.received;
+      return `<span class="pill ${cls}">${esc(t(key))}</span>`;
+    }
+
+    function requestTypeLabel(type) {
+      const map = {
+        change: 'reqChange',
+        cancel: 'reqCancel',
+        refund: 'reqRefund',
+        other: 'reqOther',
+      };
+      return t(map[type] || 'reqOther');
+    }
+
+    function renderTrack() {
+      const ord = state.trackedOrder;
+
+      const orderHtml = ord
+        ? `
+        <section class="card">
+          <div class="row">
+            <b dir="ltr">${esc(ord.id)}</b>
+            ${publicStatusLabel(ord.status)}
+          </div>
+          ${renderFlight(ord.itineraries)}
+          <div class="row">
+            <span class="price">${esc(formatPrice(ord.price))}</span>
+            <small class="note">${esc(t('orderDate'))}: <span dir="ltr">${esc(String(ord.created).slice(0, 16).replace('T', ' '))}</span></small>
+          </div>
+          ${ord.originalPrice && ord.originalPrice !== ord.price ? `<p class="warn-box">${esc(t('priceUpdatedNotice'))} ${esc(formatPrice(ord.originalPrice))}</p>` : ''}
+          ${
+            ord.requests && ord.requests.length
+              ? `
+                <div class="req-list">
+                  <b>${esc(t('previousRequests'))}</b>
+                  ${ord.requests
+                    .map(
+                      (r, i) => `
+                      <div class="req-item ${r.done ? 'done' : ''}">
+                        <div>
+                          <b>${esc(requestTypeLabel(r.type))}</b>
+                          ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+                          <small class="note" dir="ltr">${esc(String(r.at).slice(0, 16).replace('T', ' '))}</small>
+                          ${r.quote ? `<div class="warn-box">${esc(t(r.type === 'change' ? 'quotePay' : 'quoteRefund'))}: <b>${esc(formatPrice(r.quote.amount))}</b><br>${esc(r.quote.terms)}</div>` : ''}
+                          ${r.rejected ? `<div class="note">${esc(r.rejected)}</div>` : ''}
+                          ${r.quote && !r.accepted && !r.done ? `
+                            <label class="note"><input type="checkbox" id="ok${i}"> <span>${esc(t('quoteAgree'))}</span></label>
+                            <button type="button" class="small main" data-answer="yes" data-i="${i}">${esc(t('quoteAccept'))}</button>
+                            <button type="button" class="small" data-answer="no" data-i="${i}">${esc(t('quoteDecline'))}</button>` : ''}
+                          ${r.accepted && !r.done ? `<div class="note">${esc(t(r.settled ? 'quoteSettled' : 'quoteAccepted'))}</div>` : ''}
+                        </div>
+                        <span class="pill ${r.done && !r.rejected ? 'good' : ''}">${esc(t(r.rejected ? 'reqRejected' : r.done ? 'reqDone' : 'reqPending'))}</span>
+                      </div>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
+        </section>
+
+        <form class="card" id="requestForm">
+          <h2>${esc(t('requestHeading'))}</h2>
+          ${state.trackFeedback ? `<p class="ok-msg">${esc(state.trackFeedback)}</p>` : ''}
+          <label>${esc(t('requestType'))}
+            <select id="reqType">
+              <option value="change">${esc(t('reqChange'))}</option>
+              <option value="cancel">${esc(t('reqCancel'))}</option>
+              <option value="refund">${esc(t('reqRefund'))}</option>
+              <option value="other">${esc(t('reqOther'))}</option>
+            </select>
+          </label>
+          <label>${esc(t('requestNote'))}
+            <textarea id="reqNote" maxlength="500"></textarea>
+          </label>
+          <button type="submit" class="main" id="sendReqBtn">${esc(t('sendRequest'))}</button>
+        </form>
+        `
+        : '';
+
+      view.innerHTML = `
+        <form class="card" id="trackForm">
+          <h2>${esc(t('trackHeading'))}</h2>
+          <div class="grid">
+            ${inputField('trId', t('orderIdLabel'), state.trackForm.id, 'text', 'dir="ltr" placeholder="R1A2B3C4"')}
+            ${inputField('trPhone', t('phone'), state.trackForm.phone, 'tel', 'dir="ltr" placeholder="0550000000"')}
+          </div>
+          <button type="submit" class="main" id="trackBtn">${esc(t('trackBtn'))}</button>
+        </form>
+        ${orderHtml}
+      `;
+
+      $('#trackForm').onsubmit = (e) => {
+        e.preventDefault();
+        state.trackFeedback = '';
+        state.trackForm.id = $('#trId').value.trim().toUpperCase();
+        state.trackForm.phone = $('#trPhone').value.trim();
+        withBusy($('#trackBtn'), async () => {
+          state.trackedOrder = await postJson('/api/track', {
+            id: state.trackForm.id,
+            phone: state.trackForm.phone,
+          });
+          renderTrack();
+        });
+      };
+
+      view.querySelectorAll('[data-answer]').forEach((btn) => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.i);
+          const accept = btn.dataset.answer === 'yes';
+          if (accept && !$('#ok' + i).checked) {
+            showError(t('quoteMustAgree'));
+            return;
+          }
+          withBusy(btn, async () => {
+            const who = { id: state.trackForm.id, phone: state.trackForm.phone };
+            await postJson('/api/request-answer', { ...who, i, accept, quote_at: ord.requests[i].quote.at });
+            state.trackFeedback = '';
+            state.trackedOrder = await postJson('/api/track', who);
+            renderTrack();
+          });
+        };
+      });
+
+      if ($('#requestForm')) {
+        const syncReqNote = () => {
+          $('#reqNote').required = $('#reqType').value === 'other';
+        };
+        $('#reqType').onchange = syncReqNote;
+        syncReqNote();
+
+        $('#requestForm').onsubmit = (e) => {
+          e.preventDefault();
+          const type = $('#reqType').value;
+          const note = $('#reqNote').value.trim();
+          withBusy($('#sendReqBtn'), async () => {
+            await postJson('/api/request', {
+              id: state.trackForm.id,
+              phone: state.trackForm.phone,
+              type,
+              note,
+            });
+            state.trackFeedback = t('requestSent');
+            state.trackedOrder = await postJson('/api/track', {
+              id: state.trackForm.id,
+              phone: state.trackForm.phone,
+            });
+            renderTrack();
+          });
+        };
+      }
+    }
+
+    function render() {
+      renderChrome();
+      if (state.tab === 'track') {
+        renderTrack();
+      } else if (state.screen === 'checkout') {
+        renderCheckout();
+      } else if (state.screen === 'done') {
+        renderDone();
+      } else {
+        renderHome();
+      }
+    }
+
+    $('#langBtn').onclick = () => {
+      // Garder la saisie du client pendant le changement de langue.
+      if ($('#searchForm')) readSearchForm();
+      const saved = [...view.querySelectorAll('#orderForm input, #orderForm select, #requestForm select, #requestForm textarea')]
+        .map((el) => ({ id: el.id, value: el.value, checked: el.checked, files: el.files }));
+      setLang(getLang() === 'fr' ? 'ar' : 'fr');
+      render();
+      saved.forEach((old) => {
+        const el = old.id && document.getElementById(old.id);
+        if (!el) return;
+        if (el.type === 'file') el.files = old.files;
+        else if (el.type === 'checkbox') el.checked = old.checked;
+        else el.value = old.value;
+      });
+      if ($('#promo')?.value.trim()) $('#promoBtn').click();
+      if (typeof apRefreshInputs === 'function') apRefreshInputs();
+    };
+
+    // Bouton « retour » du navigateur : formulaire <-> résultats.
+    window.addEventListener('popstate', () => {
+      showError('');
+      state.tab = 'book';
+      state.selectedFlight = null;
+      state.priceInfo = null;
+      state.screen = ['#results', '#checkout'].includes(location.hash) && state.results ? 'results' : location.hash === '#dates' && state.cal ? 'dates' : 'home';
+      render();
+    });
+
+    history.replaceState(null, '', location.pathname);
+    render();
+  </script>
+</body>
+</html>

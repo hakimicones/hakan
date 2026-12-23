@@ -1,0 +1,18 @@
+{
+  "name": "hakan-travel-flights",
+  "version": "1.0.1",
+  "description": "Vente de billets d'avion pour l'agence Hakan Travel, reliée à l'API Volz (aucune dépendance externe).",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "setup": "node setup.js",
+    "start": "node --env-file=.env server.js",
+    "demo": "node demo.js",
+    "check": "node --check server.js && node --check volz.js && node --check setup.js && node --check test/staging.js && node --check public/airports.js && node --check public/i18n.js && node test/volz.test.js && node test/server.test.js",
+    "staging": "node --env-file=.env test/staging.js"
+  }
+}

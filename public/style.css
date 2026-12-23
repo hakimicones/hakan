@@ -1,0 +1,469 @@
+/* Hakan Travel and Tourism — agency poster theme (sky blue, navy, gold, red badge) */
+
+:root {
+  --bg: #eaf6ff;
+  --card: #fffdf6;
+  --ink: #0d2a66;
+  --mute: #4a5f8c;
+  --line: #e6c670;
+  --accent: #0b3587;
+  --on: #ffffff;
+  --sun: #f2bd2c;
+  --warn: #8a5200;
+  --bad: #b3141c;
+  --good: #146c3c;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 "Tajawal", system-ui, -apple-system, sans-serif;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.wrap {
+  max-width: 780px;
+  margin: auto;
+  padding-block: 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+h1,
+h2,
+.code {
+  font-family: "Amiri", Georgia, serif;
+  font-weight: 700;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.row-start {
+  justify-content: flex-start;
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  border: 2px solid var(--sun);
+  background:
+    radial-gradient(90px 34px at 16% 72%, #fff 40%, transparent 72%),
+    radial-gradient(120px 40px at 86% 58%, #fff 40%, transparent 72%),
+    linear-gradient(#1f86e0, #7cc4f5 55%, #eaf6ff);
+}
+
+.logo {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--sun);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.logo img {
+  width: 68px;
+  max-width: 100%;
+  border-radius: 0;
+}
+
+.years {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 12px;
+  font-size: 0.72rem;
+  background: #d10f16;
+  color: #fff;
+  border: 2px solid var(--sun);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  padding: 2px 8px;
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.years b {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.title {
+  font: 700 1.2rem/1.4 "Amiri", Georgia, serif;
+  color: #0d2a66;
+  margin: 0;
+  text-shadow: 0 1px 0 #fff, 0 0 12px #fff;
+}
+
+.card {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  box-shadow: 0 4px 14px #0b358722;
+}
+
+.card > h2 {
+  background: var(--accent);
+  color: #fff;
+  border: 2px solid var(--sun);
+  border-radius: 12px;
+  text-align: center;
+  padding: 3px 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.leg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.leg-row:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.85rem;
+  color: var(--mute);
+  min-width: 0;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 76px;
+}
+
+button {
+  width: auto;
+  cursor: pointer;
+  font-weight: 500;
+  transition: opacity 0.15s ease, transform 0.08s ease;
+}
+
+button:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.main {
+  background: linear-gradient(#ffe08a, #efb521);
+  color: #0d2a66;
+  border-color: #b8860b;
+  border-radius: 99px;
+  padding: 8px 22px;
+  font-weight: 700;
+}
+
+button.danger {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+button.small {
+  padding: 4px 12px;
+  font-size: 0.85rem;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--sun);
+  box-shadow: inset 0 0 0 1px var(--sun);
+}
+
+:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.note {
+  font-size: 0.85rem;
+  color: var(--mute);
+  margin: 0;
+}
+
+.warn-box {
+  background: #fff5d6;
+  border: 1px solid var(--sun);
+  color: var(--warn);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.err {
+  color: var(--bad);
+  margin: 0;
+  font-weight: 500;
+}
+
+.err:empty {
+  display: none;
+}
+
+.ok-msg {
+  color: var(--good);
+  margin: 0;
+  font-weight: 700;
+}
+
+.pass {
+  border-bottom: 2px dashed var(--line);
+  padding-bottom: 10px;
+  direction: ltr;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.pass:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.code {
+  font-size: 1.5rem;
+}
+
+.price {
+  font-weight: 700;
+  font-size: 1.35rem;
+  color: var(--accent);
+}
+
+.pill {
+  font-size: 0.82rem;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  padding: 2px 10px;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.pill.good {
+  color: var(--good);
+}
+
+.pill.bad {
+  color: var(--bad);
+}
+
+.sep {
+  width: 100%;
+  border: 0;
+  border-top: 2px dotted var(--line);
+  margin: 4px 0;
+}
+
+.req-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.req-item {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.req-item.done {
+  opacity: 0.68;
+}
+
+.meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--mute);
+}
+
+.audit {
+  font-size: 0.8rem;
+  color: var(--mute);
+}
+
+.audit summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.audit ul {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: start;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ap-dropdown {
+  position: fixed;
+  z-index: 40;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 22px #0003;
+}
+
+.ap-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ap-item:hover,
+.ap-item.active {
+  background: var(--bg);
+}
+
+.call {
+  background: var(--accent);
+  color: #fff;
+  border-top: 5px solid var(--sun);
+  border-radius: 40px 40px 16px 16px;
+  text-align: center;
+  padding: 14px;
+}
+
+.call b {
+  display: block;
+  font-size: 1.8rem;
+  direction: ltr;
+  user-select: all;
+}
+
+@media (max-width: 520px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* En-tête compact */
+.hero { flex-direction: row; justify-content: center; gap: 10px; padding: 8px 12px; min-height: 0; }
+.logo { width: 48px; height: 48px; border-width: 2px; flex: none; }
+.logo img { width: 36px; }
+.years { position: static; border-top: 2px solid var(--sun); border-radius: 10px; flex: none; order: 3; text-align: center; }
+.title { font-size: 1rem; }
+
+/* Calendrier des prix */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.cal-grid b { font-size: .7rem; }
+.cal-grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; min-width: 0; width: 100%; padding: 2px 0; margin: 0; font-size: .85rem; border: 1px solid #e6c56a; border-radius: 8px; background: #fffdf6; color: #0b2f6b; box-shadow: none; }
+.cal-grid button small { font-size: .65rem; }
+.cal-grid button:disabled { opacity: .35; }
+.cal-grid button.best { background: #dff3e4; border-color: #1c6b3a; font-weight: 700; }
+.cal-grid button.sel { outline: 2px solid #0b2f6b; }
