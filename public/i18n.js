@@ -9,8 +9,10 @@ window.I18N = (function () {
       tagline: 'رحلتك تبدأ من هنا',
       footerCall: 'للحجز والاستفسار',
       langToggle: 'Français',
-      tabBook: 'حجز رحلة',
-      tabTrack: 'تتبع طلبي',
+      tabBook: 'الطيران',
+      tabHotels: 'الفنادق',
+      hotelsSoon: 'حجز الفنادق: قريباً.',
+      tabTrack: 'تتبع حجزي',
 
       // Search
       tripRT: 'ذهاب وعودة',
@@ -30,7 +32,7 @@ window.I18N = (function () {
       allAirlines: 'كل الشركات',
       noFlights: 'لا توجد رحلات لهذا البحث.',
       editSearch: 'تعديل البحث',
-      calCompare: '📅 اختر الأيام حسب السعر',
+      calCompare: 'اختر الأيام حسب السعر',
       calEmpty: 'لا توجد أسعار لأيام أخرى.',
       calDays: 'أحد إثن ثلا أرب خمي جمع سبت',
       promoLabel: 'كود التخفيض (اختياري)',
@@ -85,8 +87,10 @@ window.I18N = (function () {
       confirmNames: 'أؤكد أن الأسماء وتواريخ الميلاد وأرقام الجوازات مطابقة تماماً لجوازات السفر، وأتحمل مسؤولية أي خطأ.',
       orderReceived: 'وصلنا طلبك',
       optionCreated: 'تم إنشاء حجز أولي غير مؤكد.',
+      orderNextStepsOption:
+        'سنتصل بك لتأكيد طلبك قبل إصدار التذكرة، وتدفع عند الاستلام. السعر ثابت ما دام الحجز الأولي سارياً، ويُلغى الحجز إذا انتهت مهلته قبل الدفع.',
       orderNextSteps:
-        'سنتصل بك لتأكيد طلبك قبل إصدار التذكرة، وتدفع عند الاستلام. التذكرة لا تُؤكد قبل استلام المبلغ، وقد يتغير السعر قبل الإصدار.',
+        'سنتصل بك لتأكيد طلبك قبل إصدار التذكرة، وتدفع عند الاستلام. التذكرة لا تُؤكد قبل استلام المبلغ.',
       passportWarn:
         'تنبيه: صلاحية أحد جوازات السفر أقل من 6 أشهر بعد نهاية الرحلة. تأكد من شروط دولة الوجهة.',
       priceUpdatedNotice: 'تم تحديث السعر من السعر السابق:',
@@ -126,14 +130,130 @@ window.I18N = (function () {
       trackNotFound: 'لم نجد طلباً بهذه البيانات',
     },
 
+    en: {
+      yearsBadge: "years of experience",
+      tagline: "Your journey starts here",
+      footerCall: "Booking and enquiries",
+      langToggle: "EN",
+      tabBook: "Flights",
+      tabHotels: "Hotels",
+      hotelsSoon: "Hotel booking: coming soon.",
+      tabTrack: "Track my booking",
+      tripRT: "Round trip",
+      tripOW: "One way",
+      tripMC: "Multi-city",
+      from: "From",
+      to: "To",
+      depDate: "Departure date",
+      retDate: "Return date",
+      addLeg: "+ Add a destination",
+      removeLeg: "Remove",
+      adults: "Adults",
+      children: "Children (2 to 11)",
+      infants: "Infants (under 2)",
+      search: "Search",
+      bookNow: "Book",
+      allAirlines: "All airlines",
+      noFlights: "No flights for this search.",
+      editSearch: "Edit search",
+      calCompare: "Pick days by price",
+      calEmpty: "No prices for other days.",
+      calDays: "Sun Mon Tue Wed Thu Fri Sat",
+      promoLabel: "Promo code (optional)",
+      promoApply: "Apply",
+      scanTooBig: "Files are too large. Send photos rather than PDFs.",
+      promoOk: "Discount applied:",
+      calGo: "Outbound day",
+      calBack: "Return day",
+      calShow: "See flights and times",
+      calNote: "Indicative prices in DZD per direction, one adult. The final price is shown with the flights.",
+      resultsTitle: "Results",
+      currency: "DZD",
+      back: "← Back",
+      errPickCity: "Choose the city from the list",
+      errSameCity: "Choose two different cities for each flight",
+      errDatesOrder: "Flight dates must be in order",
+      errInfantRatio: "One infant per adult at most",
+      errMaxSeats: "9 seats maximum",
+      errFileSize: "The file is larger than 4 MB",
+      errNetwork: "Connection failed, please try again",
+      errBadResponse: "Unexpected server response, please try again",
+      traveler: "Traveller",
+      typeAdult: "Adult",
+      typeChild: "Child",
+      typeInfant: "Infant",
+      title: "Title",
+      gender: "Gender",
+      male: "Male",
+      female: "Female",
+      firstName: "First name (Latin letters)",
+      lastName: "Last name (Latin letters)",
+      dob: "Date of birth",
+      nationality: "Nationality (2-letter ISO code)",
+      passportNo: "Passport number",
+      passportExp: "Passport expiry date",
+      passportScan: "Passport photo (required by the airline for this flight)",
+      passportScanOpt: "Passport photo (optional, but recommended)",
+      passportHint: "Some countries require a passport valid at least 6 months after travel.",
+      contactHeading: "Contact",
+      email: "Email",
+      phone: "Phone",
+      municipality: "Town",
+      codHeading: "Payment on delivery",
+      codNote1: "You pay",
+      codNote2: "when you receive the ticket. It is confirmed once payment is received.",
+      deliveryAddress: "Delivery address",
+      submitOrder: "Send request",
+      confirmNames: "I confirm that names, dates of birth and passport numbers match the passports exactly and I accept responsibility for any error.",
+      orderReceived: "Request received:",
+      optionCreated: "An unconfirmed option booking has been created.",
+      orderNextStepsOption: "We will call you to confirm before issuing the ticket. You pay on delivery. The price is held while the option is valid; it is cancelled if it expires before payment.",
+      orderNextSteps: "We will call you to confirm before issuing the ticket. You pay on delivery. The ticket is not confirmed before payment.",
+      passportWarn: "Warning: a passport expires less than 6 months after the return. Check the destination’s rules.",
+      priceUpdatedNotice: "Price updated from the initial price:",
+      newSearch: "New search",
+      trackHeading: "Track my request",
+      orderIdLabel: "Request number",
+      trackBtn: "Show status",
+      statusReceived: "Request received",
+      statusConfirmed: "Payment confirmed",
+      statusIssued: "Ticket issued",
+      statusCancelled: "Cancelled",
+      orderDate: "Request date",
+      orderStatus: "Status",
+      requestHeading: "Send a request about this booking",
+      requestType: "Request type",
+      reqChange: "Date change",
+      reqCancel: "Cancellation",
+      reqRefund: "Refund",
+      reqOther: "Other",
+      requestNote: "Note (optional, required for “Other”)",
+      sendRequest: "Send request",
+      quotePay: "Amount to pay",
+      quoteRefund: "Amount to be refunded to you",
+      quoteAgree: "I have read and accept all the conditions",
+      quoteAccept: "Accept",
+      quoteDecline: "Decline",
+      quoteAccepted: "Agreement recorded, awaiting payment",
+      quoteSettled: "Payment recorded, processing",
+      quoteMustAgree: "You must accept the conditions first",
+      reqRejected: "Declined",
+      requestSent: "Your request has been sent, we will contact you soon.",
+      previousRequests: "Your previous requests",
+      reqDone: "Done",
+      reqPending: "In progress",
+      trackNotFound: "No request found with these details",
+    },
     fr: {
       // Brand & nav
       yearsBadge: 'ans d’expérience',
       tagline: 'Votre voyage commence ici',
       footerCall: 'Réservation et renseignements',
       langToggle: 'العربية',
-      tabBook: 'Réserver un vol',
-      tabTrack: 'Suivre ma demande',
+      tabBook: 'Vols',
+      tabHotels: 'Hôtels',
+      hotelsSoon: 'Réservation d’hôtels : bientôt disponible.',
+      tabTrack: 'Suivre ma réservation',
 
       // Search
       tripRT: 'Aller-retour',
@@ -153,7 +273,7 @@ window.I18N = (function () {
       allAirlines: 'Toutes les compagnies',
       noFlights: 'Aucun vol pour cette recherche.',
       editSearch: 'Modifier la recherche',
-      calCompare: '📅 Choisir les jours selon le prix',
+      calCompare: 'Choisir les jours selon le prix',
       calEmpty: 'Aucun prix pour d’autres jours.',
       calDays: 'Dim Lun Mar Mer Jeu Ven Sam',
       promoLabel: 'Code promo (facultatif)',
@@ -208,8 +328,10 @@ window.I18N = (function () {
       confirmNames: "Je confirme que les noms, dates de naissance et numéros de passeport sont strictement conformes aux passeports et j'assume toute erreur.",
       orderReceived: 'Demande reçue :',
       optionCreated: 'Une réservation en option, non confirmée, a été créée.',
+      orderNextStepsOption:
+        'Nous vous appellerons pour confirmer avant d’émettre le billet. Vous paierez à la réception. Le prix reste inchangé tant que l’option est valable ; elle est annulée si elle expire avant le paiement.',
       orderNextSteps:
-        'Nous vous appellerons pour confirmer avant d’émettre le billet. Vous paierez à la réception. Le billet n’est pas confirmé avant le paiement et le prix peut changer avant l’émission.',
+        'Nous vous appellerons pour confirmer avant d’émettre le billet. Vous paierez à la réception. Le billet n’est pas confirmé avant le paiement.',
       passportWarn:
         'Attention : un passeport expire dans moins de 6 mois après le retour. Vérifiez les conditions du pays de destination.',
       priceUpdatedNotice: 'Prix mis à jour par rapport au prix initial :',
@@ -251,7 +373,13 @@ window.I18N = (function () {
   };
 
   // Explicit mapping for server error strings returned in Arabic.
+  const SERVER_ERRORS_EN = ["No request found with these details.", "Attach the required documents.", "Attach the passport copy.", "8 files maximum.", "Invalid or expired promo code.", "No discount is possible on this flight.", "You already have 3 requests in progress, we will call you.", "No offer is awaiting your agreement.", "The offer changed, refresh and review it.", "Offer expired, search again.", "Choose two different cities for each flight.", "The departure date is in the past.", "Flight dates must be in order.", "Add at least two destinations.", "No destination.", "9 seats maximum.", "Invalid date.", "Missing or too long field.", "The supplier returned no price.", "The supplier returned no search reference.", "The supplier returned no passport reference.", "Could not confirm the price.", "Unreadable supplier response.", "The file must be JPG, PNG or PDF.", "The file is larger than 4 MB.", "The file content does not match its type.", "Traveller count does not match.", "Invalid traveller count.", "Invalid gender.", "Invalid nationality code (2-letter ISO, e.g. DZ).", "Names in Latin letters only.", "Invalid passport number.", "The passport expires before the travel date.", "Invalid email.", "The phone starts with 05, 06 or 07 and has 10 digits.", "Your request is being processed, please wait.", "Too many requests, try again in a minute.", "Too many attempts, please wait.", "The request is too large.", "Invalid request.", "No request found with these details.", "Invalid request type.", "Please write your note.", "You have too many open requests, we will contact you.", "Booking result unknown. Please contact us.", "The supplier requires a passport copy for this flight.", "This flight requires immediate issue and cannot be held.", "Server error.", "JSON required.", "Unauthorized.", "Refused.", "Not found.", "Action not possible.", "Request not found."];
+
   const SERVER_ERRORS_FR = [
+    ['لم نجد طلباً بهذه البيانات', 'Aucune demande avec ces informations.'],
+    ['أرفق الوثائق الإجبارية', 'Joignez les pièces obligatoires.'],
+    ['أرفق صورة جواز السفر', 'Joignez la copie du passeport.'],
+    ['8 ملفات على الأكثر', '8 fichiers au maximum.'],
     ['كود التخفيض غير صالح أو منتهي', 'Code promo invalide ou expiré.'],
     ['لا يمكن تطبيق التخفيض على هذه الرحلة', 'Aucune remise possible sur ce vol.'],
     ['لديك 3 طلبات قيد المعالجة، سنتصل بك', 'Vous avez déjà 3 demandes en cours, nous vous appellerons.'],
@@ -306,13 +434,14 @@ window.I18N = (function () {
 
   let lang = 'ar';
   try {
-    lang = localStorage.getItem('lang') === 'fr' ? 'fr' : 'ar';
+    const saved = localStorage.getItem('lang');
+    lang = ['fr', 'en'].includes(saved) ? saved : 'ar';
   } catch {
     lang = 'ar';
   }
 
   function applyDirection() {
-    const dir = lang === 'fr' ? 'ltr' : 'rtl';
+    const dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
   }
@@ -322,7 +451,7 @@ window.I18N = (function () {
   }
 
   function setLang(next) {
-    lang = next === 'fr' ? 'fr' : 'ar';
+    lang = ['fr', 'en'].includes(next) ? next : 'ar';
     try {
       localStorage.setItem('lang', lang);
     } catch {
@@ -337,7 +466,12 @@ window.I18N = (function () {
 
   function serverError(message) {
     const msg = String(message || '');
-    if (lang !== 'fr') return msg;
+    if (lang === 'ar') return msg;
+    if (lang === 'en') {
+      const i = SERVER_ERRORS_FR.findIndex(([ar]) => ar === msg);
+      if (i >= 0 && SERVER_ERRORS_EN[i]) return SERVER_ERRORS_EN[i];
+      return /[\u0600-\u06FF]/.test(msg) ? 'Something went wrong. Please check your details and try again.' : msg;
+    }
 
     for (const [ar, fr] of SERVER_ERRORS_FR) {
       if (msg === ar) return fr;

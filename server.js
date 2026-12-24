@@ -3,6 +3,8 @@
 
 'use strict';
 
+const { openStore } = require('./db');
+const { createVisaService } = require('./visa');
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -31,6 +33,8 @@ const PUBLIC_FILES = {
   '/style.css': 'style.css',
   '/logo.png': 'logo.png',
   '/i18n.js': 'i18n.js',
+  '/visa.js': 'visa.js',
+  '/visa-admin.js': 'visa-admin.js',
   '/airports.js': 'airports.js',
 };
 
@@ -75,6 +79,10 @@ const VISITOR_LIMITS = {
   '/api/track': [10, 60_000],
   '/api/request': [10, 3_600_000],
   '/api/request-answer': [10, 3_600_000],
+  '/api/visa': [10, 3_600_000],
+  '/api/visa-track': [10, 60_000],
+  '/api/visa-file': [10, 60_000],
+  '/api/visa-config': [30, 60_000],
   '/api/order': [20, 3_600_000], // Limits raw attempts (incl. invalid/huge bodies) against DoS
 };
 
@@ -293,16 +301,15 @@ function parseConfig(env) {
 function createApp(env = process.env, options = {}) {
   const cfg = parseConfig(env);
   const filesDir = path.join(cfg.dataDir, 'files');
-  const dbPath = path.join(cfg.dataDir, 'orders.json');
+  const store = openStore(cfg.dataDir);
 
   // Réglages de marge : marge générale + marge par compagnie (code IATA à 2 caractères).
   // Si le vol combine plusieurs compagnies, la marge la plus élevée s'applique.
-  const settingsPath = path.join(cfg.dataDir, 'settings.json');
   const calendarCache = new Map();
   let settings = { def: cfg.markup, air: {}, airlines: {}, infants: false };
   try {
-    if (fs.existsSync(settingsPath)) {
-      const raw = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    const raw = store.getDoc('settings');
+    if (raw) {
       settings = {
         def: Number.isFinite(Number(raw.def)) && Number(raw.def) >= 0 ? Number(raw.def) : cfg.markup,
         air: raw.air && typeof raw.air === 'object' ? raw.air : {},
@@ -311,13 +318,9 @@ function createApp(env = process.env, options = {}) {
       };
     }
   } catch (err) {
-    console.error('settings.json illisible, marge par défaut utilisée:', err.message);
+    console.error('Réglages illisibles, marge par défaut utilisée:', err.message);
   }
-  function saveSettings() {
-    const tmp = settingsPath + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-    fs.renameSync(tmp, settingsPath);
-  }
+  const saveSettings = () => store.setDoc('settings', settings);
   // Marge par voyageur : adultes + enfants (+ bébés si l'option « infants » est activée).
   function paxCount(o) {
     const n = (Number(o?.adults) || 1) + (Number(o?.children) || 0) + (settings.infants ? Number(o?.infants) || 0 : 0);
@@ -332,17 +335,17 @@ function createApp(env = process.env, options = {}) {
     return roundMoney(Math.max(...codes.map((c) => Number(settings.air[c] ?? settings.def))));
   }
   // Codes promo : la remise est prélevée sur la marge, jamais sous le coût Volz.
-  const promosPath = path.join(cfg.dataDir, 'promos.json');
-  let promos = {};
-  try {
-    if (fs.existsSync(promosPath)) promos = JSON.parse(fs.readFileSync(promosPath, 'utf8'));
-  } catch (err) {
-    console.error('promos.json illisible:', err.message);
-  }
-  function savePromos() {
-    fs.writeFileSync(promosPath + '.tmp', JSON.stringify(promos, null, 2), { mode: 0o600 });
-    fs.renameSync(promosPath + '.tmp', promosPath);
-  }
+  const promos = store.getDoc('promos') || {};
+  const savePromos = () => store.setDoc('promos', promos);
+  const visas = createVisaService({
+    store,
+    filesDir,
+    fail,
+    saveFile: (data) => savePassportScan(data),
+    text: validateString,
+    phone: normalizePhone,
+    notify: (msg) => notifyTelegram(msg),
+  });
   const promoUses = (code) => orders.filter((o) => o.promo?.code === code && o.status !== 'cancelled').length;
   function promoDiscount(rawCode, markup, price) {
     const code = String(rawCode || '').trim().toUpperCase();
@@ -360,39 +363,17 @@ function createApp(env = process.env, options = {}) {
 
   fs.mkdirSync(filesDir, { recursive: true, mode: 0o700 });
 
-  // Load persisted orders (fail hard on corruption rather than overwriting with empty list).
-  let orders = [];
-  if (fs.existsSync(dbPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
-      if (!Array.isArray(parsed)) throw new Error('orders.json root is not an array');
-      orders = parsed;
-    } catch (err) {
-      throw new Error(
-        `orders.json is unreadable (${err.message}). Restore orders.json.bak before starting.`
-      );
-    }
-  }
+  const orders = store.loadOrders();
+  const saveOrders = () => store.saveOrders(orders);
 
-  function saveOrders() {
-    const tmpPath = dbPath + '.tmp';
-    const fd = fs.openSync(tmpPath, 'w', 0o600);
+  store.backup();
+  const backupTimer = setInterval(() => {
     try {
-      fs.writeSync(fd, JSON.stringify(orders, null, 2));
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
+      store.backup();
+    } catch (err) {
+      console.error('Sauvegarde impossible:', err.message);
     }
-    if (fs.existsSync(dbPath)) {
-      fs.copyFileSync(dbPath, dbPath + '.bak');
-      try {
-        fs.chmodSync(dbPath + '.bak', 0o600);
-      } catch {
-        // Ignore on filesystems that don't support POSIX modes.
-      }
-    }
-    fs.renameSync(tmpPath, dbPath);
-  }
+  }, 6 * 3_600_000).unref();
 
   function addAudit(orderRec, action, detail) {
     orderRec.history = orderRec.history || [];
@@ -1253,6 +1234,8 @@ function createApp(env = process.env, options = {}) {
           if (traveler.scan) referenced.add(traveler.scan);
         }
       }
+      visas.purge(cfg.retentionDays);
+      visas.fileNames().forEach((name) => referenced.add(name));
       for (const file of fs.readdirSync(filesDir)) {
         if (!referenced.has(file)) {
           fs.rmSync(path.join(filesDir, file), { force: true });
@@ -1330,7 +1313,7 @@ function createApp(env = process.env, options = {}) {
       const urlObj = new URL(req.url, 'http://localhost');
       const pathname = urlObj.pathname;
       isAdminRoute = pathname === '/admin' || pathname.startsWith('/api/admin');
-      const shared = ['/api/search', '/style.css', '/logo.png', '/airports.js', '/i18n.js', '/health'].includes(pathname);
+      const shared = ['/api/search', '/style.css', '/logo.png', '/airports.js', '/i18n.js', '/visa-admin.js', '/api/visa-config', '/health'].includes(pathname);
       if (side === 'public' && isAdminRoute) return sendResponse(res, 404, { error: 'غير موجود' });
       if (side === 'admin' && !isAdminRoute && !shared) return sendResponse(res, 404, { error: 'غير موجود' });
 
@@ -1371,6 +1354,9 @@ function createApp(env = process.env, options = {}) {
           return sendResponse(res, 200, settings);
         }
 
+        if (pathname === '/api/admin/visas') {
+          return sendResponse(res, 200, visas.all());
+        }
         if (pathname === '/api/admin/promos') {
           return sendResponse(res, 200, Object.entries(promos).map(([code, p]) => ({ code, ...p, uses: promoUses(code) })));
         }
@@ -1483,8 +1469,8 @@ function createApp(env = process.env, options = {}) {
           enforceLimit(`${pathname} ${ipOf(req)}`, ...VISITOR_LIMITS[pathname]);
         }
 
-        const isOrder = pathname === '/api/order';
-        const isScanUpload = pathname === '/api/admin/upload-scan';
+        const isOrder = pathname === '/api/order' || pathname === '/api/visa';
+        const isScanUpload = pathname === '/api/admin/upload-scan' || pathname === '/api/admin/visa-upload';
         // Les photos sont réduites côté client (max 2000 px) ; seuls les PDF restent lourds (4 Mo, ~5,33 Mo en base64).
         // 40 Mo couvrent 9 voyageurs avec des scans normaux. 100 Mo permettaient de saturer la mémoire du serveur.
         const maxBodySize = isOrder ? 40_000_000 : isScanUpload ? 7_000_000 : 100_000;
@@ -1557,6 +1543,31 @@ function createApp(env = process.env, options = {}) {
             children: offer.children,
             infants: offer.infants,
           });
+        }
+
+        if (pathname === '/api/visa-track') {
+          return sendResponse(res, 200, visas.track(body));
+        }
+        if (pathname === '/api/visa-file') {
+          return sendResponse(res, 200, visas.download(body));
+        }
+        if (pathname === '/api/admin/visa-type') {
+          return sendResponse(res, 200, visas.setType(body));
+        }
+        if (pathname === '/api/admin/visa-upload') {
+          return sendResponse(res, 200, visas.upload(body));
+        }
+        if (pathname === '/api/visa-config') {
+          return sendResponse(res, 200, visas.config());
+        }
+        if (pathname === '/api/admin/visa-config') {
+          return sendResponse(res, 200, visas.setConfig(body));
+        }
+        if (pathname === '/api/visa') {
+          return sendResponse(res, 200, visas.submit(body));
+        }
+        if (pathname === '/api/admin/visas') {
+          return sendResponse(res, 200, visas.setStatus(body));
         }
 
         if (pathname === '/api/promo') {
@@ -1940,6 +1951,7 @@ function createApp(env = process.env, options = {}) {
       clearInterval(bucketTimer);
       clearInterval(offerTimer);
       clearInterval(reminderTimer);
+      clearInterval(backupTimer);
     },
   };
 }

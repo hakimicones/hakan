@@ -26,6 +26,8 @@
         <button type="button" class="small" data-tab="orders" aria-pressed="true">الطلبات</button>
         <button type="button" class="small" data-tab="calendar" aria-pressed="false">تقويم الأسعار (تكلفة Volz)</button>
         <button type="button" class="small" data-tab="stats" aria-pressed="false">الإحصائيات</button>
+        <button type="button" class="small" data-tab="hotels" aria-pressed="false">الفنادق</button>
+        <button type="button" class="small" data-tab="visas" aria-pressed="false">التأشيرات</button>
       </div>
     </div>
 
@@ -86,6 +88,32 @@
 
       <main id="ordersView"></main>
       <div class="row" id="pager" style="margin-top:12px"></div>
+    </section>
+
+    <section id="visasPanel" hidden>
+      <div class="card"><h2>طلبات التأشيرة</h2><label>بحث<input id="visaSearch" placeholder="الاسم، الهاتف، رقم الطلب"></label></div>
+      <details class="card" style="margin-top:10px"><summary><b>الأسعار والوثائق والدفع</b></summary>
+        <details><summary>+ تأشيرة جديدة</summary>
+          <label>الاسم بالعربية<input id="vnAr" maxlength="60"></label>
+          <label>الاسم بالفرنسية<input id="vnFr" maxlength="60" dir="ltr"></label>
+          <label>العلم (اختياري، إيموجي)<input id="vnFlag" maxlength="8"></label>
+          <button type="button" id="vnAdd">إضافة</button>
+        </details>
+        <label>التأشيرة<select id="vcType"></select></label>
+        <button type="button" class="small" id="vcHide">إخفاء عن الزبون</button>
+        <label>السعر للشخص (دج)<input type="number" id="vcPrice" min="0"></label>
+        <label>مدة المعالجة<input id="vcDuration" maxlength="80"></label>
+        <label>الوثائق المطلوبة (وثيقة في كل سطر، و * للإجبارية. الجواز مطلوب دائماً)<textarea id="vcDocs" rows="5"></textarea></label>
+        <label>شرط الاسترجاع عند الرفض<textarea id="vcRefund" rows="2" maxlength="500"></textarea></label>
+        <label>تعليمات الدفع (لكل التأشيرات)<textarea id="vcPay" rows="3" maxlength="800"></textarea></label>
+        <button type="button" id="vcSave">حفظ</button> <span id="vcMsg" class="note"></span>
+      </details>
+      <p id="visaMsg" class="warn-box:empty note"></p>
+      <div id="visaList"></div>
+    </section>
+
+    <section id="hotelsPanel" hidden>
+      <div class="card"><h2>الفنادق</h2><p>قريباً: طلبات الفنادق وهوامشها وإحصائياتها (myGo و iPro Booking).</p></div>
     </section>
 
     <section id="statsPanel" hidden>
@@ -570,6 +598,8 @@
         );
         $('#ordersPanel').hidden = target !== 'orders';
         $('#calendarPanel').hidden = target !== 'calendar';
+        $('#hotelsPanel').hidden = target !== 'hotels';
+        $('#visasPanel').hidden = target !== 'visas';
         $('#statsPanel').hidden = target !== 'stats';
         if (target === 'stats') loadStats();
       };
@@ -853,5 +883,6 @@
       }
     }, 60_000);
   </script>
+  <script src="/visa-admin.js"></script>
 </body>
 </html>

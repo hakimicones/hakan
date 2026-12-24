@@ -367,10 +367,10 @@ function apNorm(value) {
 }
 
 function apCurrentLang() {
-  if (document.documentElement.lang === 'fr') return 'fr';
+  if (['fr', 'en'].includes(document.documentElement.lang)) return document.documentElement.lang;
   if (document.documentElement.lang === 'ar') return 'ar';
   try {
-    return localStorage.getItem('lang') === 'fr' ? 'fr' : 'ar';
+    return ['fr', 'en'].includes(localStorage.getItem('lang')) ? localStorage.getItem('lang') : 'ar';
   } catch {
     return 'ar';
   }
@@ -379,7 +379,7 @@ function apCurrentLang() {
 function apLabel(code) {
   const entry = AIRPORTS.find((item) => item[0] === code);
   if (!entry) return code;
-  const label = apCurrentLang() === 'fr' ? entry[2] : entry[1];
+  const label = apCurrentLang() === 'ar' ? entry[1] : entry[2];
   return `${label} (${code})`;
 }
 
@@ -473,7 +473,7 @@ function apRefreshInputs() {
     const lang = apCurrentLang();
     const rows = limited.map((item) => ({
       code: item[0],
-      label: lang === 'fr' ? item[2] : item[1],
+      label: lang === 'ar' ? item[1] : item[2],
     }));
 
     // Allow selecting ANY valid 3-letter IATA code even if not in the local list.

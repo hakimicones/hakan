@@ -10,24 +10,26 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
-      <div class="tabs" id="navTabs"></div>
-      <button type="button" id="langBtn" class="small"></button>
-    </div>
-
     <div class="hero">
+      <div class="lang-switch" dir="ltr" role="group" aria-label="Language">
+        <button type="button" data-lang="ar">عربي</button><button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button>
+      </div>
       <span class="years"><b>30</b><span id="yearsText"></span></span>
       <div class="logo"><img src="/logo.png" alt="Hakan Travel and Tourism"></div>
       <p class="title" id="taglineText"></p>
     </div>
 
+    <div class="topbar"><div class="tabs" id="navTabs"></div></div>
+
     <p class="err" id="errBox" role="alert"></p>
+    <div id="flightTools"></div>
     <main id="view"></main>
 
     <footer class="call"><span id="footerText"></span><b>0770131540</b></footer>
   </div>
 
   <script src="/i18n.js"></script>
+  <script src="/visa.js"></script>
   <script src="/airports.js"></script>
   <script>
     'use strict';
@@ -43,7 +45,7 @@
       );
 
     const formatPrice = (num) =>
-      `${Number(num).toLocaleString(getLang() === 'fr' ? 'fr-FR' : 'fr-DZ')} ${t('currency')}`;
+      `${Number(num).toLocaleString(getLang() === 'fr' ? 'fr-FR' : getLang() === 'en' ? 'en-GB' : 'fr-DZ')} ${t('currency')}`;
 
     function localDate(offsetDays = 0, baseDateStr = null) {
       const base = baseDateStr ? new Date(baseDateStr + 'T12:00:00') : new Date();
@@ -169,16 +171,29 @@
       });
     }
 
+    const ICONS = {
+      plane: '<path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2 3.5 7.5 10 11l-3 3H4l-1 1 3 2 2 3 1-1v-3l3-3 3.5 6.5z"/>',
+      hotel: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/>',
+      visa: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3.5"/><path d="M8.5 10h7M12 6.5v7M9 17h6"/>',
+      cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    };
+    const icon = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
     function renderChrome() {
       $('#yearsText').textContent = t('yearsBadge');
       $('#taglineText').textContent = t('tagline');
       $('#footerText').textContent = t('footerCall');
-      $('#langBtn').textContent = t('langToggle');
+      document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === getLang()));
       $('#navTabs').innerHTML = `
-        <button type="button" class="small" data-nav="book" aria-pressed="${state.tab === 'book'}">${esc(t('tabBook'))}</button>
-        <button type="button" class="small" data-nav="track" aria-pressed="${state.tab === 'track'}">${esc(t('tabTrack'))}</button>
+        <button type="button" class="small" data-nav="book" aria-pressed="${!['hotels', 'visas'].includes(state.tab)}">${icon('plane')}${esc(t('tabBook'))}</button>
+        <button type="button" class="small" data-nav="hotels" aria-pressed="${state.tab === 'hotels'}">${icon('hotel')}${esc(t('tabHotels'))}</button>
+        <button type="button" class="small" data-nav="visas" aria-pressed="${state.tab === 'visas'}">${icon('visa')}${getLang() === 'ar' ? 'التأشيرات' : 'Visas'}</button>
       `;
-      $('#navTabs').querySelectorAll('[data-nav]').forEach((btn) => {
+      $('#flightTools').innerHTML = ['hotels', 'visas'].includes(state.tab) ? '' : `
+        <button type="button" class="small" data-nav="track" aria-pressed="${state.tab === 'track'}">${icon('search')}${esc(t('tabTrack'))}</button>
+      `;
+      document.querySelectorAll('#navTabs [data-nav], #flightTools [data-nav]').forEach((btn) => {
         btn.onclick = () => {
           showError('');
           // Deuxième appui sur « Réserver » : retour à la première page.
@@ -342,7 +357,7 @@
             <button type="button" class="small" data-trip="OW" aria-pressed="${q.type === 'OW'}">${esc(t('tripOW'))}</button>
             <button type="button" class="small" data-trip="MC" aria-pressed="${q.type === 'MC'}">${esc(t('tripMC'))}</button>
           </div>
-          <button type="button" class="main" id="datesBtn" style="width:100%;margin-bottom:8px">${esc(t('calCompare'))}</button>
+          <button type="button" class="main" id="datesBtn" style="width:100%;margin-bottom:8px">${icon('cal')}${esc(t('calCompare'))}</button>
           ${legsHtml}
           ${q.type === 'MC' && q.legs.length < 4 ? `<button type="button" class="small" id="addLegBtn">${esc(t('addLeg'))}</button>` : ''}
           <div class="grid">
@@ -614,7 +629,7 @@
         </section>
         <form id="orderForm" class="card">
           <datalist id="natList">${natOptions}</datalist>
-          <input type="text" id="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+          <input type="text" id="hkx_trap" tabindex="-1" autocomplete="off" aria-hidden="true" readonly style="display:none">
           <p class="note">${esc(t('passportHint'))}</p>
           ${travelersHtml}
           <h2>${esc(t('contactHeading'))}</h2>
@@ -688,7 +703,7 @@
               expected_price: p.price,
               promo: $('#promo').value.trim(),
               confirm_names: $('#cn').checked,
-              website: $('#website').value,
+              website: $('#hkx_trap').value,
               travelers,
               email: $('#email').value.trim(),
               phone: $('#phone').value.trim(),
@@ -726,7 +741,7 @@
         <section class="card">
           <h2>${esc(t('orderReceived'))} <span dir="ltr">${esc(ord.id)}</span></h2>
           <span class="price">${esc(formatPrice(ord.price))}</span>
-          <p>${ord.option ? esc(t('optionCreated')) + ' ' : ''}${esc(t('orderNextSteps'))}</p>
+          <p>${ord.option ? esc(t('optionCreated')) + ' ' : ''}${esc(t(ord.option ? 'orderNextStepsOption' : 'orderNextSteps'))}</p>
           ${ord.passportExpiringSoon ? `<p class="warn-box">${esc(t('passportWarn'))}</p>` : ''}
           <div class="row row-start">
             <button type="button" class="main" id="goTrackBtn">${esc(t('tabTrack'))}</button>
@@ -910,7 +925,15 @@
 
     function render() {
       renderChrome();
-      if (state.tab === 'track') {
+      if (state.tab === 'visas') {
+        window.renderVisa(view, {
+          esc, lang: getLang(), post: postJson, withBusy,
+          readFile: async (file) => fileToDataUrl(await shrinkImage(file)),
+        });
+      } else if (state.tab === 'hotels') {
+        // Emplacement réservé : l'offre hôtels sera branchée plus tard (myGo, iPro Booking).
+        view.innerHTML = `<div class="card hotels-soon"><h2>${icon('hotel')}${esc(t('tabHotels'))}</h2><p>${esc(t('hotelsSoon'))}</p></div>`;
+      } else if (state.tab === 'track') {
         renderTrack();
       } else if (state.screen === 'checkout') {
         renderCheckout();
@@ -921,12 +944,12 @@
       }
     }
 
-    $('#langBtn').onclick = () => {
+    document.querySelectorAll('[data-lang]').forEach((langBtn) => { langBtn.onclick = () => {
       // Garder la saisie du client pendant le changement de langue.
       if ($('#searchForm')) readSearchForm();
       const saved = [...view.querySelectorAll('#orderForm input, #orderForm select, #requestForm select, #requestForm textarea')]
         .map((el) => ({ id: el.id, value: el.value, checked: el.checked, files: el.files }));
-      setLang(getLang() === 'fr' ? 'ar' : 'fr');
+      setLang(langBtn.dataset.lang);
       render();
       saved.forEach((old) => {
         const el = old.id && document.getElementById(old.id);
@@ -937,7 +960,7 @@
       });
       if ($('#promo')?.value.trim()) $('#promoBtn').click();
       if (typeof apRefreshInputs === 'function') apRefreshInputs();
-    };
+    }; });
 
     // Bouton « retour » du navigateur : formulaire <-> résultats.
     window.addEventListener('popstate', () => {

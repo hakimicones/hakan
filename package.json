@@ -6,13 +6,13 @@
   "license": "UNLICENSED",
   "main": "server.js",
   "engines": {
-    "node": ">=20.6"
+    "node": ">=22.13"
   },
   "scripts": {
     "setup": "node setup.js",
     "start": "node --env-file=.env server.js",
     "demo": "node demo.js",
-    "check": "node --check server.js && node --check volz.js && node --check setup.js && node --check test/staging.js && node --check public/airports.js && node --check public/i18n.js && node test/volz.test.js && node test/server.test.js",
+    "check": "node --check server.js && node --check db.js && node --check visa.js && node --check public/visa.js && node --check public/visa-admin.js && node --check volz.js && node --check setup.js && node --check test/staging.js && node --check public/airports.js && node --check public/i18n.js && node test/volz.test.js && node test/server.test.js",
     "staging": "node --env-file=.env test/staging.js"
   }
 }

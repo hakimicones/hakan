@@ -1,6 +1,6 @@
 # Hakan Travel and Tourism — billetterie aérienne (API Volz)
 
-Application Node.js 20.6+ **sans dépendance externe**.
+Application Node.js 22.13+ (base SQLite intégrée) **sans dépendance externe**.
 
 ## Démarrage rapide
 
@@ -53,7 +53,7 @@ npm run check      # vérifie la syntaxe + tests Volz et serveur (hors réseau)
 2. Maintenir l'horloge du serveur synchronisée via **NTP** (rejet ±300 s par Volz).
 3. Utiliser **HTTPS obligatoire** (Nginx/Caddy) avec `TRUST_PROXY=1` (port Node non exposé publiquement).
 4. Sauvegarder régulièrement `data/` et vérifier la conformité à la loi algérienne 18-07 (données personnelles / passeports, y compris notifications Telegram).
-5. En cas de fort trafic, migrer `data/orders.json` vers SQLite ou PostgreSQL et les uploads vers `multipart/form-data`.
+5. En cas de fort trafic, migrer vers PostgreSQL et les uploads vers `multipart/form-data`.
 
 ## Marge par compagnie (v6)
 
@@ -62,3 +62,7 @@ npm run check      # vérifie la syntaxe + tests Volz et serveur (hors réseau)
 - `MARKUP_DZD` ne sert que de valeur initiale de la marge générale.
 - Test réel sur staging : `npm run staging` (lecture seule ; `--book` crée une option factice). Vérifier `staging-report.json` avant de le partager.
 - Annulation d'une commande avec option : l'option Volz doit être annulée à la main (alerte Telegram + bandeau rouge dans l'admin).
+
+## Base de données
+- `data/hakan.db` (SQLite) : commandes, réglages, codes promo. Les anciens `orders.json`, `settings.json` et `promos.json` sont importés au premier démarrage puis renommés `*.migrated` (à supprimer après vérification : ils contiennent des données personnelles).
+- `data/backups/` : une copie par jour, sept conservées, sur le même disque. Copier aussi `data/` hors du serveur. Les scans restent dans `data/files/`.

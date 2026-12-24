@@ -467,3 +467,27 @@ td {
 .cal-grid button:disabled { opacity: .35; }
 .cal-grid button.best { background: #dff3e4; border-color: #1c6b3a; font-weight: 700; }
 .cal-grid button.sel { outline: 2px solid #0b2f6b; }
+
+/* Barre de navigation : trois onglets égaux, la langue au-dessus. */
+.topbar { flex-direction: column; align-items: stretch; gap: 8px; }
+.topbar #langBtn { order: -1; align-self: flex-end; }
+#navTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#navTabs button { width: 100%; min-height: 46px; margin: 0; }
+.hotels-soon { text-align: center; padding-block: 32px; }
+.hotels-soon > div { font-size: 56px; line-height: 1.2; }
+#flightTools { display: flex; justify-content: center; margin-bottom: 10px; }
+#flightTools:empty { display: none; }
+
+/* Sélecteur de langue dans le bandeau */
+.hero { flex-wrap: wrap; }
+.lang-switch { flex-basis: 100%; order: -1; display: flex; justify-content: flex-end; gap: 0; }
+.lang-switch button { width: auto; min-width: 46px; min-height: 30px; margin: 0; padding: 2px 12px; font-size: .8rem; border: 1px solid #f0bd2f; border-radius: 0; background: rgba(255,255,255,.9); color: #0b2f6b; box-shadow: none; }
+.lang-switch button:first-child { border-radius: 20px 0 0 20px; }
+.lang-switch button:last-child { border-radius: 0 20px 20px 0; }
+.lang-switch button[aria-pressed="true"] { background: #0b3587; color: #fff; font-weight: 700; }
+.hero { row-gap: 4px; }
+.hero .title { flex: 1 1 0; min-width: 0; margin: 0; }
+.hero .years { max-width: 92px; font-size: .75rem; line-height: 1.2; }
+
+/* Icônes au trait */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

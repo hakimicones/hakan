@@ -559,7 +559,7 @@ async function runIntegration() {
     assert.strictEqual(calRes.status, 200);
 
     // Persistence & audit trail
-    const saved = JSON.parse(fs.readFileSync(path.join(tmpDir, 'orders.json'), 'utf8'));
+    const saved = require('../db').openStore(tmpDir).loadOrders();
     assert.strictEqual(saved.length, 2);
     assert.ok(saved[0].history.length >= 3);
 
